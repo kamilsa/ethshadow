@@ -2,13 +2,16 @@ use crate::config::ethshadow::{Genesis, DEFAULT_MNEMONIC};
 use crate::utils::log_and_wait;
 use crate::Error;
 use std::fmt::Display;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use users::get_current_uid;
 
 pub const GENESIS_FORK_VERSION: &str = "0x10000000";
+const FULU_FORK_VERSION: &str = "0x060000ee";
+const GLOAS_FORK_VERSION: &str = "0x070000ee";
+const FAR_FUTURE_EPOCH: &str = "18446744073709551615";
 
 pub fn write_config(
     genesis: &Genesis,
@@ -63,12 +66,14 @@ pub fn write_config(
         "ELECTRA_FORK_EPOCH",
         genesis.electra_epoch.unwrap_or(9_999_999),
     )?;
-    export(file, "FULU_FORK_VERSION", "0x70000000")?;
+    export(file, "FULU_FORK_VERSION", FULU_FORK_VERSION)?;
     export(
         file,
         "FULU_FORK_EPOCH",
         genesis.fulu_epoch.unwrap_or(9_999_999),
     )?;
+    export(file, "GLOAS_FORK_VERSION", GLOAS_FORK_VERSION)?;
+    export(file, "GLOAS_FORK_EPOCH", FAR_FUTURE_EPOCH)?;
     export(file, "EIP7594_FORK_VERSION", "0x80000000")?;
     export(
         file,
@@ -170,8 +175,75 @@ pub fn generate(image_name: &str, output_path: &Path) -> Result<(), Error> {
             .arg("all"),
     )?;
     if status.success() {
+        normalize_config(output_path)?;
         Ok(())
     } else {
         Err(Error::ChildProcessFailure(image_name.to_string()))
     }
+}
+
+fn normalize_config(output_path: &Path) -> Result<(), Error> {
+    let config_path = output_path.join("metadata").join("config.yaml");
+    let config = fs::read_to_string(&config_path)?;
+    let mut normalized = Vec::new();
+    let mut saw_gloas = false;
+
+    for line in config.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            normalized.push(line.to_string());
+            continue;
+        };
+        let key = key.trim();
+        let value = value.trim();
+
+        match key {
+            "FULU_FORK_VERSION" => {
+                normalized.push(format!("FULU_FORK_VERSION: {FULU_FORK_VERSION}"))
+            }
+            "FULU_FORK_EPOCH" => normalized.push(line.to_string()),
+            "GLOAS_FORK_VERSION" => {
+                normalized.push(format!("GLOAS_FORK_VERSION: {GLOAS_FORK_VERSION}"));
+                saw_gloas = true;
+            }
+            "GLOAS_FORK_EPOCH" => {
+                normalized.push(format!("GLOAS_FORK_EPOCH: {FAR_FUTURE_EPOCH}"));
+                saw_gloas = true;
+            }
+            "EIP7732_FORK_VERSION"
+            | "EIP7732_FORK_EPOCH"
+            | "EIP7805_FORK_VERSION"
+            | "EIP7805_FORK_EPOCH"
+            | "EIP7928_FORK_VERSION"
+            | "EIP7928_FORK_EPOCH"
+            | "HEZE_FORK_VERSION"
+            | "HEZE_FORK_EPOCH"
+            | "MAX_CHUNK_SIZE"
+            | "WHISK_EPOCHS_PER_SHUFFLING_PHASE"
+            | "WHISK_PROPOSER_SELECTION_GAP"
+            | "NUMBER_OF_COLUMNS"
+            | "MAX_BLOBS_PER_BLOCK_FULU"
+            | "MIN_BUILDER_WITHDRAWABILITY_DELAY"
+            | "INCLUSION_LIST_DUE_BPS"
+            | "CHURN_LIMIT_QUOTIENT_GLOAS"
+            | "CONSOLIDATION_CHURN_LIMIT_QUOTIENT"
+            | "MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT_GLOAS"
+            | "MAX_REQUEST_INCLUSION_LIST"
+            | "MAX_BYTES_PER_INCLUSION_LIST"
+            | "CONFIRMATION_BYZANTINE_THRESHOLD" => {}
+            "GOSSIP_MAX_SIZE" => normalized.push(format!("MAX_PAYLOAD_SIZE: {value}")),
+            _ => normalized.push(line.to_string()),
+        }
+    }
+
+    if !saw_gloas {
+        normalized.push(String::new());
+        normalized.push("# Gloas".to_string());
+        normalized.push(format!("GLOAS_FORK_VERSION: {GLOAS_FORK_VERSION}"));
+        normalized.push(format!("GLOAS_FORK_EPOCH: {FAR_FUTURE_EPOCH}"));
+    }
+
+    normalized.push(String::new());
+    fs::write(config_path, normalized.join("\n"))?;
+
+    Ok(())
 }

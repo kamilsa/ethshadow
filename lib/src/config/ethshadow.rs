@@ -450,7 +450,7 @@ pub struct Node<'a> {
     pub tag: Option<&'a str>,
 }
 
-pub const DEFAULT_GENESIS_GEN_IMAGE: &str = "ethpandaops/ethereum-genesis-generator:3.7.0";
+pub const DEFAULT_GENESIS_GEN_IMAGE: &str = "ethpandaops/ethereum-genesis-generator:6.0.5";
 pub const DEFAULT_MNEMONIC: &str = "\
 iron oxygen will win \
 iron oxygen will win \
