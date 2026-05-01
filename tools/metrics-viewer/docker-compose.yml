@@ -1,0 +1,44 @@
+services:
+  prometheus:
+    image: prom/prometheus:v2.45.3
+    user: "${ETHSHADOW_UID:-1000}:${ETHSHADOW_GID:-1000}"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=100y
+      - --web.enable-admin-api
+      - --web.enable-lifecycle
+    ports:
+      - "${ETHSHADOW_PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - type: bind
+        source: ${ETHSHADOW_PROMETHEUS_DATA:?Set ETHSHADOW_PROMETHEUS_DATA or run tools/metrics-viewer/view-metrics.sh}
+        target: /prometheus
+      - type: bind
+        source: ./prometheus-offline.yml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: "${ETHSHADOW_GRAFANA_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${ETHSHADOW_GRAFANA_PASSWORD:-admin}"
+      GF_USERS_DEFAULT_THEME: light
+    ports:
+      - "${ETHSHADOW_GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - type: bind
+        source: ./grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+      - type: bind
+        source: ./grafana/dashboards
+        target: /var/lib/grafana/dashboards
+        read_only: true
+      - type: bind
+        source: ../../dashboards
+        target: /var/lib/grafana/external-dashboards
+        read_only: true

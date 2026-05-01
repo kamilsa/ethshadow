@@ -1,4 +1,4 @@
-use crate::clients::Client;
+use crate::clients::{Client, ValidatorDemand};
 use crate::config::ethshadow::Node;
 use crate::config::shadow::Host;
 use crate::config::ShadowConfig;
@@ -104,7 +104,10 @@ impl<'c, 'n> NodeManager<'c, 'n> {
             processes: vec![],
         };
 
-        for &client in clients {
+        let mut clients = clients.to_vec();
+        clients.sort_by_key(|client| client_start_order(*client));
+
+        for client in clients {
             let vs = self.validator_manager.assign(client)?;
             let process = client.add_to_node(&node, &mut self.ctx, &vs)?;
             host.processes.push(process);
@@ -127,6 +130,21 @@ impl<'c, 'n> NodeManager<'c, 'n> {
             }
         }
         Ok(())
+    }
+}
+
+fn client_start_order(client: &dyn Client) -> u8 {
+    if client.is_el_client() {
+        0
+    } else if client.is_cl_client() {
+        1
+    } else if matches!(
+        client.validator_demand(),
+        ValidatorDemand::Any | ValidatorDemand::Count(_)
+    ) {
+        2
+    } else {
+        3
     }
 }
 
@@ -170,7 +188,9 @@ pub struct SimulationContext<'a> {
     cl_bootnode_enrs: Vec<String>,
     el_http_endpoints: Vec<String>,
     cl_http_endpoints: Vec<String>,
+    el_monitoring_endpoints: HashMap<(&'a str, &'a str), Vec<String>>,
     cl_monitoring_endpoints: HashMap<(&'a str, &'a str), Vec<String>>,
+    vc_monitoring_endpoints: HashMap<(&'a str, &'a str), Vec<String>>,
     num_el_clients: usize,
     num_cl_clients: usize,
 }
@@ -191,7 +211,9 @@ impl<'a> SimulationContext<'a> {
             cl_bootnode_enrs: vec![],
             el_http_endpoints: Vec::with_capacity(num_el_clients),
             cl_http_endpoints: Vec::with_capacity(num_cl_clients),
+            el_monitoring_endpoints: HashMap::with_capacity(num_el_clients),
             cl_monitoring_endpoints: HashMap::with_capacity(num_cl_clients),
+            vc_monitoring_endpoints: HashMap::new(),
             num_el_clients,
             num_cl_clients,
         }
@@ -225,8 +247,16 @@ impl<'a> SimulationContext<'a> {
         self.cl_http_endpoints.as_slice()
     }
 
+    pub fn el_monitoring_endpoints(&self) -> &HashMap<(&str, &str), Vec<String>> {
+        &self.el_monitoring_endpoints
+    }
+
     pub fn cl_monitoring_endpoints(&self) -> &HashMap<(&str, &str), Vec<String>> {
         &self.cl_monitoring_endpoints
+    }
+
+    pub fn vc_monitoring_endpoints(&self) -> &HashMap<(&str, &str), Vec<String>> {
+        &self.vc_monitoring_endpoints
     }
 
     pub fn add_el_bootnode_enode(&mut self, enode: String) {
@@ -245,6 +275,18 @@ impl<'a> SimulationContext<'a> {
         self.cl_http_endpoints.push(endpoint);
     }
 
+    pub fn add_el_monitoring_endpoint(
+        &mut self,
+        location: &'a str,
+        reliability: &'a str,
+        endpoint: String,
+    ) {
+        self.el_monitoring_endpoints
+            .entry((location, reliability))
+            .or_default()
+            .push(endpoint);
+    }
+
     pub fn add_cl_monitoring_endpoint(
         &mut self,
         location: &'a str,
@@ -252,6 +294,18 @@ impl<'a> SimulationContext<'a> {
         endpoint: String,
     ) {
         self.cl_monitoring_endpoints
+            .entry((location, reliability))
+            .or_default()
+            .push(endpoint);
+    }
+
+    pub fn add_vc_monitoring_endpoint(
+        &mut self,
+        location: &'a str,
+        reliability: &'a str,
+        endpoint: String,
+    ) {
+        self.vc_monitoring_endpoints
             .entry((location, reliability))
             .or_default()
             .push(endpoint);

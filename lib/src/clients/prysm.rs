@@ -1,6 +1,6 @@
 use crate::clients::Client;
 use crate::clients::CommonParams;
-use crate::clients::{BEACON_API_PORT, ENGINE_API_PORT};
+use crate::clients::{BEACON_API_PORT, CL_PROMETHEUS_PORT, ENGINE_API_PORT};
 use crate::config::shadow::Process;
 use crate::node::{NodeInfo, SimulationContext};
 use crate::validators::ValidatorSet;
@@ -44,6 +44,11 @@ impl Client for Prysm {
         let ip = node.ip();
 
         ctx.add_cl_http_endpoint(format!("{ip}:{BEACON_API_PORT}"));
+        ctx.add_cl_monitoring_endpoint(
+            node.location(),
+            node.reliability(),
+            format!("{ip}:{CL_PROMETHEUS_PORT}"),
+        );
 
         let meta_dir = ctx.metadata_path().to_str().ok_or(Error::NonUTF8Path)?;
 
@@ -61,6 +66,8 @@ impl Client for Prysm {
                 --p2p-udp-port {PORT} \
                 --p2p-host-ip {ip} \
                 --http-port {BEACON_API_PORT} \
+                --monitoring-host 0.0.0.0 \
+                --monitoring-port {CL_PROMETHEUS_PORT} \
                 --min-sync-peers 1 \
                 --minimum-peers-per-subnet 0 \
                 {} ",

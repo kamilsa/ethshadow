@@ -25,6 +25,8 @@ struct PrometheusYaml<'a> {
 struct ScrapeConfig<'a> {
     job_name: String,
     scrape_interval: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    metrics_path: Option<String>,
     static_configs: Vec<StaticConfig<'a>>,
 }
 
@@ -32,6 +34,28 @@ struct ScrapeConfig<'a> {
 struct StaticConfig<'a> {
     targets: &'a [String],
     labels: HashMap<&'a str, &'a str>,
+}
+
+fn static_configs<'a>(
+    endpoints: &'a HashMap<(&'a str, &'a str), Vec<String>>,
+) -> Vec<StaticConfig<'a>> {
+    let mut groups: Vec<_> = endpoints.iter().collect();
+    groups.sort_by(
+        |((location_a, reliability_a), _), ((location_b, reliability_b), _)| {
+            location_a
+                .cmp(location_b)
+                .then_with(|| reliability_a.cmp(reliability_b))
+        },
+    );
+    groups
+        .into_iter()
+        .map(|((location, reliability), targets)| StaticConfig {
+            targets,
+            labels: [("location", *location), ("reliability", *reliability)]
+                .into_iter()
+                .collect(),
+        })
+        .collect()
 }
 
 #[typetag::deserialize(name = "prometheus")]
@@ -46,20 +70,26 @@ impl Client for Prometheus {
         let config_file = node.dir().join("prometheus.yaml");
 
         let config = PrometheusYaml {
-            scrape_configs: vec![ScrapeConfig {
-                job_name: "lighthouses".to_string(),
-                scrape_interval: "15s".to_string(),
-                static_configs: ctx
-                    .cl_monitoring_endpoints()
-                    .iter()
-                    .map(|((location, reliability), targets)| StaticConfig {
-                        targets,
-                        labels: [("location", *location), ("reliability", *reliability)]
-                            .into_iter()
-                            .collect(),
-                    })
-                    .collect(),
-            }],
+            scrape_configs: vec![
+                ScrapeConfig {
+                    job_name: "consensus_clients".to_string(),
+                    scrape_interval: "15s".to_string(),
+                    metrics_path: None,
+                    static_configs: static_configs(ctx.cl_monitoring_endpoints()),
+                },
+                ScrapeConfig {
+                    job_name: "validator_clients".to_string(),
+                    scrape_interval: "15s".to_string(),
+                    metrics_path: None,
+                    static_configs: static_configs(ctx.vc_monitoring_endpoints()),
+                },
+                ScrapeConfig {
+                    job_name: "execution_clients".to_string(),
+                    scrape_interval: "15s".to_string(),
+                    metrics_path: Some("/debug/metrics/prometheus".to_string()),
+                    static_configs: static_configs(ctx.el_monitoring_endpoints()),
+                },
+            ],
         };
 
         to_writer(File::create_new(&config_file)?, &config)?;

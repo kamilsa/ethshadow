@@ -1,0 +1,118 @@
+general:
+  stop_time: 8 min
+  progress: true
+  heartbeat_interval: 1m
+
+experimental:
+  runahead: 20ms
+  use_memory_manager: true
+
+ethereum:
+  validators: 32
+  genesis:
+    generator_image: ethpandaops/ethereum-genesis-generator:6.0.5
+    delay: 5
+    electra_epoch: 0
+    fulu_epoch: 0
+    premine:
+      f39Fd6e51aad88F6F4ce6aB8827279cffFb92266: 1000000ETH
+      7e5f4552091a69125d5dfcb7b8c2659029395bdf: 1000000ETH
+      2b5ad5c4795c026514f8317c7a215e218dccd6cf: 1000000ETH
+      6813eb9362372eef6200f3b1dbc3f819671cba69: 1000000ETH
+  nodes:
+    - location: europe
+      reliability: reliable
+      tag: boot
+      clients:
+        el: geth_bootnode
+        cl: lighthouse_bootnode
+    - location: europe
+      reliability: reliable
+      tag: prysm-supernode-a
+      clients:
+        el: geth
+        cl: prysm_supernode
+        vc: prysm_vc
+        spamming: blobssss_supernode_a
+    - location: na_east
+      reliability: reliable
+      tag: prysm-supernode-b
+      clients:
+        el: geth
+        cl: prysm_supernode
+        vc: prysm_vc
+        spamming: blobssss_supernode_b
+    - location: europe
+      reliability: reliable
+      tag: prysm-fullnode-a
+      clients:
+        el: geth
+        cl: prysm_fullnode
+        vc: prysm_vc
+        spamming: blobssss_fullnode_a
+    - location: na_east
+      reliability: reliable
+      tag: prysm-fullnode-b
+      clients:
+        el: geth
+        cl: prysm_fullnode
+        vc: prysm_vc
+        spamming: blobssss_fullnode_b
+    - location: europe
+      reliability: reliable
+      tag: monitoring
+      clients:
+        monitoring: prometheus
+  clients:
+    geth:
+      type: geth
+      executable: ./bin/geth
+    geth_bootnode:
+      type: geth_bootnode
+      executable: ./bin/bootnode
+    lighthouse_bootnode:
+      type: lighthouse_bootnode
+      executable: ./bin/lighthouse
+      lcli_executable: ./bin/lcli
+    prysm_supernode:
+      type: prysm
+      executable: ./bin/prysm
+      extra_args: --partial-data-columns --supernode
+    prysm_fullnode:
+      type: prysm
+      executable: ./bin/prysm
+      extra_args: --partial-data-columns --semi-supernode
+    prysm_vc:
+      type: prysm_vc
+      executable: ./bin/prysm_vc
+    prometheus:
+      type: prometheus
+      executable: ./bin/prometheus
+    blobssss_supernode_a:
+      type: blobssss
+      executable: ./bin/blobssss
+      private_key: ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+      min_per_slot: 1
+      max_per_slot: 1
+      start_time: 90s
+    blobssss_supernode_b:
+      type: blobssss
+      executable: ./bin/blobssss
+      private_key: 0000000000000000000000000000000000000000000000000000000000000001
+      min_per_slot: 1
+      max_per_slot: 1
+      start_time: 90s
+    blobssss_fullnode_a:
+      type: blobssss
+      executable: ./bin/blobssss
+      private_key: 0000000000000000000000000000000000000000000000000000000000000002
+      min_per_slot: 1
+      max_per_slot: 1
+      start_time: 90s
+    blobssss_fullnode_b:
+      type: blobssss
+      executable: ./bin/blobssss
+      private_key: 0000000000000000000000000000000000000000000000000000000000000003
+      min_per_slot: 1
+      max_per_slot: 1
+      start_time: 90s

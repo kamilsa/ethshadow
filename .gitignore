@@ -1,5 +1,6 @@
-data
-data*
+/data/
+/data*/
+/outputs/
 target
 .idea
 *.swp
@@ -7,3 +8,4 @@ target
 /*.yml
 bin/
 downloads/
+.metrics-viewer/

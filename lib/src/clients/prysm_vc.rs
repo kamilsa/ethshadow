@@ -1,5 +1,5 @@
 use crate::clients::CommonParams;
-use crate::clients::{Client, ValidatorDemand};
+use crate::clients::{Client, ValidatorDemand, VC_PROMETHEUS_PORT};
 use crate::config::shadow::Process;
 use crate::node::{NodeInfo, SimulationContext};
 use crate::validators::ValidatorSet;
@@ -19,10 +19,10 @@ pub struct PrysmValidatorClient {
 
 #[typetag::deserialize(name = "prysm_vc")]
 impl Client for PrysmValidatorClient {
-    fn add_to_node(
+    fn add_to_node<'a>(
         &self,
-        node: &NodeInfo,
-        ctx: &mut SimulationContext,
+        node: &NodeInfo<'a>,
+        ctx: &mut SimulationContext<'a>,
         vs: &ValidatorSet,
     ) -> Result<Process, Error> {
         if self.common.executable.is_empty() {
@@ -42,6 +42,12 @@ impl Client for PrysmValidatorClient {
         fs::rename(vs.base_path().join("prysm"), &wallet_dir)?;
         fs::write(&password_file, "12345678")?;
 
+        ctx.add_vc_monitoring_endpoint(
+            node.location(),
+            node.reliability(),
+            format!("{}:{VC_PROMETHEUS_PORT}", node.ip()),
+        );
+
         let meta_dir = ctx.metadata_path().to_str().ok_or(Error::NonUTF8Path)?;
 
         let args = format!(
@@ -50,6 +56,8 @@ impl Client for PrysmValidatorClient {
                 --datadir \"{dir_str}\" \
                 --wallet-dir \"{wallet_dir_str}\" \
                 --wallet-password-file \"{password_file_str}\" \
+                --monitoring-host 0.0.0.0 \
+                --monitoring-port {VC_PROMETHEUS_PORT} \
                 {}",
             self.common
                 .arguments("--suggested-fee-recipient 0xf97e180c050e5Ab072211Ad2C213Eb5AEE4DF134"),

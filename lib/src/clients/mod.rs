@@ -10,6 +10,8 @@ const ENGINE_API_PORT: &str = "21001";
 const JSON_RPC_PORT: &str = "22001";
 const BEACON_API_PORT: &str = "31001";
 const CL_PROMETHEUS_PORT: &str = "32001";
+const VC_PROMETHEUS_PORT: &str = "32002";
+const EL_PROMETHEUS_PORT: &str = "32003";
 
 pub mod blobssss;
 pub mod geth;

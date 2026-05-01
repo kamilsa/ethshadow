@@ -1,4 +1,5 @@
 use crate::clients::CommonParams;
+use crate::clients::EL_PROMETHEUS_PORT;
 use crate::clients::ENGINE_API_PORT;
 use crate::clients::{Client, JSON_RPC_PORT};
 use crate::config::shadow::Process;
@@ -22,10 +23,10 @@ pub struct Geth {
 
 #[typetag::deserialize(name = "geth")]
 impl Client for Geth {
-    fn add_to_node(
+    fn add_to_node<'a>(
         &self,
-        node: &NodeInfo,
-        ctx: &mut SimulationContext,
+        node: &NodeInfo<'a>,
+        ctx: &mut SimulationContext<'a>,
         _vs: &ValidatorSet,
     ) -> Result<Process, Error> {
         let genesis_file = ctx.metadata_path().join("genesis.json");
@@ -49,6 +50,11 @@ impl Client for Geth {
         }
 
         ctx.add_el_http_endpoint(format!("http://{}:{JSON_RPC_PORT}", node.ip()));
+        ctx.add_el_monitoring_endpoint(
+            node.location(),
+            node.reliability(),
+            format!("{}:{EL_PROMETHEUS_PORT}", node.ip()),
+        );
 
         Ok(Process {
             path: executable,
@@ -60,6 +66,9 @@ impl Client for Geth {
                 --http.addr 0.0.0.0 \
                 --http.port {JSON_RPC_PORT} \
                 --http.api eth,rpc,web3 \
+                --metrics \
+                --metrics.addr 0.0.0.0 \
+                --metrics.port {EL_PROMETHEUS_PORT} \
                 --port {PORT} \
                 --bootnodes {} \
                 --nat extip:{} \

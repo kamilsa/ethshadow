@@ -393,9 +393,11 @@ impl EthShadowConfig {
 
         for node in &self.nodes {
             let clients: Vec<Vec<_>> = if !node.clients.is_empty() {
-                node.clients
-                    .values()
-                    .map(|clients| {
+                let mut client_groups: Vec<_> = node.clients.iter().collect();
+                client_groups.sort_by(|(role_a, _), (role_b, _)| role_a.cmp(role_b));
+                client_groups
+                    .into_iter()
+                    .map(|(_, clients)| {
                         clients
                             .iter()
                             .map(|client| {
@@ -408,9 +410,11 @@ impl EthShadowConfig {
                     })
                     .try_collect()?
             } else {
-                self.default_clients
-                    .values()
-                    .map(|client| {
+                let mut default_client_groups: Vec<_> = self.default_clients.iter().collect();
+                default_client_groups.sort_by(|(role_a, _), (role_b, _)| role_a.cmp(role_b));
+                default_client_groups
+                    .into_iter()
+                    .map(|(_, client)| {
                         self.clients
                             .get(client)
                             .map(|b| vec![b.as_ref()])
