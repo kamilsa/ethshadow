@@ -67,6 +67,7 @@ ethereum:
     geth:
       type: geth
       executable: ./bin/geth
+      get_blobs_latency: 250ms
     geth_bootnode:
       type: geth_bootnode
       executable: ./bin/bootnode

@@ -23,6 +23,9 @@ the monitoring node is `node5monitoring`, the TSDB is written to:
 <data_dir>/node5monitoring/prometheus
 ```
 
+Consensus client scrape targets include a static `consensus_client` label with
+the client family, currently `lighthouse` or `prysm`.
+
 ## View Metrics After a Run
 
 The easiest way to inspect a finished run is to start the offline viewer stack:

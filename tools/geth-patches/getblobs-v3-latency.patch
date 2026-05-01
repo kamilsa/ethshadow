@@ -1,0 +1,119 @@
+diff --git a/eth/catalyst/api.go b/eth/catalyst/api.go
+index 8a4aced04..676a13029 100644
+--- a/eth/catalyst/api.go
++++ b/eth/catalyst/api.go
+@@ -600,6 +600,8 @@ func (api *ConsensusAPI) GetBlobsV2(hashes []common.Hash) ([]*engine.BlobAndProo
+ // GetBlobsV2, except will return partial responses in case there is a missing
+ // blob.
+ func (api *ConsensusAPI) GetBlobsV3(hashes []common.Hash) ([]*engine.BlobAndProofV2, error) {
++	defer simulateGetBlobsV3Latency()
++
+ 	head := api.eth.BlockChain().CurrentHeader()
+ 	if api.config().LatestFork(head.Time) < forks.Osaka {
+ 		return nil, nil
+diff --git a/eth/catalyst/getblobs_latency.go b/eth/catalyst/getblobs_latency.go
+new file mode 100644
+index 000000000..23d0cf267
+--- /dev/null
++++ b/eth/catalyst/getblobs_latency.go
+@@ -0,0 +1,50 @@
++// Copyright 2026 The go-ethereum Authors
++// This file is part of the go-ethereum library.
++//
++// The go-ethereum library is free software: you can redistribute it and/or modify
++// it under the terms of the GNU Lesser General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// The go-ethereum library is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
++// or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License
++// for more details.
++//
++// You should have received a copy of the GNU Lesser General Public License
++// along with the go-ethereum library. If not, see <http://www.gnu.org/licenses/>.
++
++package catalyst
++
++import (
++	"os"
++	"time"
++
++	"github.com/ethereum/go-ethereum/log"
++)
++
++const getBlobsLatencyEnv = "GETH_GETBLOBS_LATENCY"
++
++var getBlobsV3Latency = parseGetBlobsV3Latency(os.Getenv(getBlobsLatencyEnv))
++
++func parseGetBlobsV3Latency(raw string) time.Duration {
++	if raw == "" {
++		return 0
++	}
++	latency, err := time.ParseDuration(raw)
++	if err != nil {
++		log.Warn("Ignoring invalid GetBlobsV3 latency", "env", getBlobsLatencyEnv, "value", raw, "err", err)
++		return 0
++	}
++	if latency < 0 {
++		log.Warn("Ignoring negative GetBlobsV3 latency", "env", getBlobsLatencyEnv, "value", raw)
++		return 0
++	}
++	return latency
++}
++
++func simulateGetBlobsV3Latency() {
++	if getBlobsV3Latency > 0 {
++		time.Sleep(getBlobsV3Latency)
++	}
++}
+diff --git a/eth/catalyst/getblobs_latency_test.go b/eth/catalyst/getblobs_latency_test.go
+new file mode 100644
+index 000000000..28a91b20d
+--- /dev/null
++++ b/eth/catalyst/getblobs_latency_test.go
+@@ -0,0 +1,44 @@
++// Copyright 2026 The go-ethereum Authors
++// This file is part of the go-ethereum library.
++//
++// The go-ethereum library is free software: you can redistribute it and/or modify
++// it under the terms of the GNU Lesser General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// The go-ethereum library is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
++// or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License
++// for more details.
++//
++// You should have received a copy of the GNU Lesser General Public License
++// along with the go-ethereum library. If not, see <http://www.gnu.org/licenses/>.
++
++package catalyst
++
++import (
++	"testing"
++	"time"
++)
++
++func TestParseGetBlobsV3Latency(t *testing.T) {
++	tests := []struct {
++		name string
++		raw  string
++		want time.Duration
++	}{
++		{name: "empty", raw: "", want: 0},
++		{name: "valid", raw: "250ms", want: 250 * time.Millisecond},
++		{name: "invalid", raw: "later", want: 0},
++		{name: "negative", raw: "-1s", want: 0},
++	}
++
++	for _, test := range tests {
++		t.Run(test.name, func(t *testing.T) {
++			got := parseGetBlobsV3Latency(test.raw)
++			if got != test.want {
++				t.Fatalf("parseGetBlobsV3Latency(%q) = %s, want %s", test.raw, got, test.want)
++			}
++		})
++	}
++}

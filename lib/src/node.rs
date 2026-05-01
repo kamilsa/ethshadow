@@ -189,7 +189,7 @@ pub struct SimulationContext<'a> {
     el_http_endpoints: Vec<String>,
     cl_http_endpoints: Vec<String>,
     el_monitoring_endpoints: HashMap<(&'a str, &'a str), Vec<String>>,
-    cl_monitoring_endpoints: HashMap<(&'a str, &'a str), Vec<String>>,
+    cl_monitoring_endpoints: HashMap<(&'a str, &'a str, &'static str), Vec<String>>,
     vc_monitoring_endpoints: HashMap<(&'a str, &'a str), Vec<String>>,
     num_el_clients: usize,
     num_cl_clients: usize,
@@ -251,7 +251,9 @@ impl<'a> SimulationContext<'a> {
         &self.el_monitoring_endpoints
     }
 
-    pub fn cl_monitoring_endpoints(&self) -> &HashMap<(&str, &str), Vec<String>> {
+    pub fn cl_monitoring_endpoints(
+        &self,
+    ) -> &HashMap<(&'a str, &'a str, &'static str), Vec<String>> {
         &self.cl_monitoring_endpoints
     }
 
@@ -291,10 +293,11 @@ impl<'a> SimulationContext<'a> {
         &mut self,
         location: &'a str,
         reliability: &'a str,
+        consensus_client: &'static str,
         endpoint: String,
     ) {
         self.cl_monitoring_endpoints
-            .entry((location, reliability))
+            .entry((location, reliability, consensus_client))
             .or_default()
             .push(endpoint);
     }

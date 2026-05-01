@@ -33,7 +33,7 @@ struct ScrapeConfig<'a> {
 #[derive(Serialize)]
 struct StaticConfig<'a> {
     targets: &'a [String],
-    labels: HashMap<&'a str, &'a str>,
+    labels: HashMap<&'static str, &'a str>,
 }
 
 fn static_configs<'a>(
@@ -58,6 +58,36 @@ fn static_configs<'a>(
         .collect()
 }
 
+fn cl_static_configs<'a>(
+    endpoints: &'a HashMap<(&'a str, &'a str, &'static str), Vec<String>>,
+) -> Vec<StaticConfig<'a>> {
+    let mut groups: Vec<_> = endpoints.iter().collect();
+    groups.sort_by(
+        |((location_a, reliability_a, consensus_client_a), _),
+         ((location_b, reliability_b, consensus_client_b), _)| {
+            location_a
+                .cmp(location_b)
+                .then_with(|| reliability_a.cmp(reliability_b))
+                .then_with(|| consensus_client_a.cmp(consensus_client_b))
+        },
+    );
+    groups
+        .into_iter()
+        .map(
+            |((location, reliability, consensus_client), targets)| StaticConfig {
+                targets,
+                labels: [
+                    ("location", *location),
+                    ("reliability", *reliability),
+                    ("consensus_client", *consensus_client),
+                ]
+                .into_iter()
+                .collect(),
+            },
+        )
+        .collect()
+}
+
 #[typetag::deserialize(name = "prometheus")]
 impl Client for Prometheus {
     fn add_to_node(
@@ -75,7 +105,7 @@ impl Client for Prometheus {
                     job_name: "consensus_clients".to_string(),
                     scrape_interval: "15s".to_string(),
                     metrics_path: None,
-                    static_configs: static_configs(ctx.cl_monitoring_endpoints()),
+                    static_configs: cl_static_configs(ctx.cl_monitoring_endpoints()),
                 },
                 ScrapeConfig {
                     job_name: "validator_clients".to_string(),
@@ -106,5 +136,35 @@ impl Client for Prometheus {
             expected_final_state: "running".into(),
             start_time: "10s".into(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cl_static_configs_add_consensus_client_label() {
+        let mut endpoints = HashMap::new();
+        endpoints.insert(
+            ("europe", "reliable", "prysm"),
+            vec!["10.0.0.1:32001".to_string()],
+        );
+        endpoints.insert(
+            ("europe", "reliable", "lighthouse"),
+            vec!["10.0.0.2:32001".to_string()],
+        );
+
+        let configs = cl_static_configs(&endpoints);
+
+        assert_eq!(configs.len(), 2);
+        assert!(configs.iter().any(|config| {
+            config.targets == ["10.0.0.1:32001"]
+                && config.labels.get("consensus_client") == Some(&"prysm")
+        }));
+        assert!(configs.iter().any(|config| {
+            config.targets == ["10.0.0.2:32001"]
+                && config.labels.get("consensus_client") == Some(&"lighthouse")
+        }));
     }
 }

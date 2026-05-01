@@ -44,6 +44,7 @@ impl Client for Lighthouse {
         ctx.add_cl_monitoring_endpoint(
             node.location(),
             node.reliability(),
+            "lighthouse",
             format!("{ip}:{CL_PROMETHEUS_PORT}"),
         );
 

@@ -11,6 +11,7 @@ use log::debug;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::process::Command;
+use std::time::Duration;
 
 const PORT: &str = "21000";
 
@@ -19,6 +20,7 @@ const PORT: &str = "21000";
 pub struct Geth {
     #[serde(flatten)]
     pub common: CommonParams,
+    pub get_blobs_latency: Option<humantime_serde::Serde<Duration>>,
 }
 
 #[typetag::deserialize(name = "geth")]
@@ -56,6 +58,14 @@ impl Client for Geth {
             format!("{}:{EL_PROMETHEUS_PORT}", node.ip()),
         );
 
+        let mut environment = HashMap::new();
+        if let Some(latency) = self.get_blobs_latency {
+            environment.insert(
+                "GETH_GETBLOBS_LATENCY".into(),
+                format!("{}ns", latency.into_inner().as_nanos()).into(),
+            );
+        }
+
         Ok(Process {
             path: executable,
             args: format!(
@@ -78,7 +88,7 @@ impl Client for Geth {
                 node.ip(),
                 self.common.arguments("--syncmode full --ipcdisable"),
             ),
-            environment: HashMap::new(),
+            environment,
             expected_final_state: "running".into(),
             start_time: "5s".into(),
         })

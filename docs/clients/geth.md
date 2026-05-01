@@ -26,3 +26,7 @@ your PATH.
 
 - `executable`: Specify path of  the `geth` binary to use. Defaults to `geth`, i.e. the executable available in your
 PATH.
+- `get_blobs_latency`: Optional duration to add to every `engine_getBlobsV3`
+  response when using an Ethshadow-patched geth binary. This is passed to geth
+  as `GETH_GETBLOBS_LATENCY` and accepts values like `50ms`, `250ms`, or `1s`.
+  The patch is tracked at `tools/geth-patches/getblobs-v3-latency.patch`.

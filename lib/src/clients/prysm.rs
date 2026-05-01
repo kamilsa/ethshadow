@@ -47,6 +47,7 @@ impl Client for Prysm {
         ctx.add_cl_monitoring_endpoint(
             node.location(),
             node.reliability(),
+            "prysm",
             format!("{ip}:{CL_PROMETHEUS_PORT}"),
         );
 
