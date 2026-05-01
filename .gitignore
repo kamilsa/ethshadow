@@ -5,3 +5,5 @@ target
 *.swp
 /*.yaml
 /*.yml
+bin/
+downloads/
