@@ -76,7 +76,7 @@ impl Client for Lighthouse {
                 .arguments("--disable-quic --disable-upnp --disable-packet-filter"),
         );
         if self.lower_target_peers && ctx.num_cl_clients() <= 100 {
-            args.push_str(&format!("--target-peers {}", ctx.num_cl_clients() - 1));
+            args.push_str(&format!(" --target-peers {}", ctx.num_cl_clients() - 1));
         }
 
         Ok(Process {
