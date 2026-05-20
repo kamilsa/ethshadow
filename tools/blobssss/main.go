@@ -59,14 +59,6 @@ func main() {
 		}
 	}()
 
-	sidecars := make(map[int]*types.BlobTxSidecar)
-	for count := *minPerSlot; count <= *maxPerSlot; count++ {
-		sidecars[count], err = makeSidecar(count)
-		if err != nil {
-			log.Fatalf("failed to prepare %d-blob sidecar: %v", count, err)
-		}
-	}
-
 	log.Printf("blobssss started sender=%s endpoints=%d blobs_per_slot=%d..%d", from, len(endpoints), *minPerSlot, *maxPerSlot)
 	ticker := time.NewTicker(*slotDuration)
 	defer ticker.Stop()
@@ -75,7 +67,13 @@ func main() {
 		if *maxPerSlot > *minPerSlot {
 			count += int(slot % uint64(*maxPerSlot-*minPerSlot+1))
 		}
-		if err := publish(context.Background(), endpoints, key, from, sidecars[count]); err != nil {
+		sidecar, err := makeSidecar(count)
+		if err != nil {
+			log.Printf("failed to prepare %d-blob sidecar: %v", count, err)
+			<-ticker.C
+			continue
+		}
+		if err := publish(context.Background(), endpoints, key, from, sidecar); err != nil {
 			log.Printf("publish failed: %v", err)
 		}
 		<-ticker.C
