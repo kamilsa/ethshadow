@@ -60,6 +60,34 @@ ethereum:
         spamming: blobssss_fullnode_b
     - location: europe
       reliability: reliable
+      tag: lighthouse-supernode-a
+      clients:
+        el: geth
+        cl: lighthouse_supernode
+        vc: lighthouse_vc
+    - location: na_east
+      reliability: reliable
+      tag: lighthouse-supernode-b
+      clients:
+        el: geth
+        cl: lighthouse_supernode
+        vc: lighthouse_vc
+    - location: europe
+      reliability: reliable
+      tag: lighthouse-fullnode-a
+      clients:
+        el: geth
+        cl: lighthouse
+        vc: lighthouse_vc
+    - location: na_east
+      reliability: reliable
+      tag: lighthouse-fullnode-b
+      clients:
+        el: geth
+        cl: lighthouse
+        vc: lighthouse_vc
+    - location: europe
+      reliability: reliable
       tag: monitoring
       clients:
         monitoring: prometheus
@@ -68,6 +96,7 @@ ethereum:
       type: geth
       executable: ./bin/geth
       get_blobs_latency: 250ms
+      get_blobs_private_blob_count: 1
     geth_bootnode:
       type: geth_bootnode
       executable: ./bin/bootnode
@@ -75,6 +104,16 @@ ethereum:
       type: lighthouse_bootnode
       executable: ./bin/lighthouse
       lcli_executable: ./bin/lcli
+    lighthouse:
+      type: lighthouse
+      executable: ./bin/lighthouse
+    lighthouse_supernode:
+      type: lighthouse
+      executable: ./bin/lighthouse
+      extra_args: --enable-partial-columns --supernode
+    lighthouse_vc:
+      type: lighthouse_vc
+      executable: ./bin/lighthouse
     prysm_supernode:
       type: prysm
       executable: ./bin/prysm
