@@ -45,6 +45,11 @@ impl Client for Lighthouse {
             node.location(),
             node.reliability(),
             "lighthouse",
+            if self.common.has_extra_arg("--supernode") {
+                "True"
+            } else {
+                "False"
+            },
             format!("{ip}:{CL_PROMETHEUS_PORT}"),
         );
 

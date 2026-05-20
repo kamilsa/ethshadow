@@ -90,4 +90,8 @@ impl CommonParams {
             self.extra_args.clone()
         }
     }
+
+    pub fn has_extra_arg(&self, arg: &str) -> bool {
+        self.extra_args.split_whitespace().any(|extra| extra == arg)
+    }
 }

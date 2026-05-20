@@ -59,27 +59,29 @@ fn static_configs<'a>(
 }
 
 fn cl_static_configs<'a>(
-    endpoints: &'a HashMap<(&'a str, &'a str, &'static str), Vec<String>>,
+    endpoints: &'a HashMap<(&'a str, &'a str, &'static str, &'static str), Vec<String>>,
 ) -> Vec<StaticConfig<'a>> {
     let mut groups: Vec<_> = endpoints.iter().collect();
     groups.sort_by(
-        |((location_a, reliability_a, consensus_client_a), _),
-         ((location_b, reliability_b, consensus_client_b), _)| {
+        |((location_a, reliability_a, consensus_client_a, supernode_a), _),
+         ((location_b, reliability_b, consensus_client_b, supernode_b), _)| {
             location_a
                 .cmp(location_b)
                 .then_with(|| reliability_a.cmp(reliability_b))
                 .then_with(|| consensus_client_a.cmp(consensus_client_b))
+                .then_with(|| supernode_a.cmp(supernode_b))
         },
     );
     groups
         .into_iter()
         .map(
-            |((location, reliability, consensus_client), targets)| StaticConfig {
+            |((location, reliability, consensus_client, supernode), targets)| StaticConfig {
                 targets,
                 labels: [
                     ("location", *location),
                     ("reliability", *reliability),
                     ("consensus_client", *consensus_client),
+                    ("supernode", *supernode),
                 ]
                 .into_iter()
                 .collect(),
@@ -147,11 +149,11 @@ mod tests {
     fn cl_static_configs_add_consensus_client_label() {
         let mut endpoints = HashMap::new();
         endpoints.insert(
-            ("europe", "reliable", "prysm"),
+            ("europe", "reliable", "prysm", "True"),
             vec!["10.0.0.1:32001".to_string()],
         );
         endpoints.insert(
-            ("europe", "reliable", "lighthouse"),
+            ("europe", "reliable", "lighthouse", "False"),
             vec!["10.0.0.2:32001".to_string()],
         );
 
@@ -161,10 +163,12 @@ mod tests {
         assert!(configs.iter().any(|config| {
             config.targets == ["10.0.0.1:32001"]
                 && config.labels.get("consensus_client") == Some(&"prysm")
+                && config.labels.get("supernode") == Some(&"True")
         }));
         assert!(configs.iter().any(|config| {
             config.targets == ["10.0.0.2:32001"]
                 && config.labels.get("consensus_client") == Some(&"lighthouse")
+                && config.labels.get("supernode") == Some(&"False")
         }));
     }
 }

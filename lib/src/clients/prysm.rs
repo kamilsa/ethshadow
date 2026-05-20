@@ -48,6 +48,11 @@ impl Client for Prysm {
             node.location(),
             node.reliability(),
             "prysm",
+            if self.common.has_extra_arg("--supernode") {
+                "True"
+            } else {
+                "False"
+            },
             format!("{ip}:{CL_PROMETHEUS_PORT}"),
         );
 
