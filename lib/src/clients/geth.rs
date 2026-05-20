@@ -21,6 +21,7 @@ pub struct Geth {
     #[serde(flatten)]
     pub common: CommonParams,
     pub get_blobs_latency: Option<humantime_serde::Serde<Duration>>,
+    pub get_blobs_private_blob_count: Option<u64>,
 }
 
 #[typetag::deserialize(name = "geth")]
@@ -65,6 +66,12 @@ impl Client for Geth {
                 format!("{}ns", latency.into_inner().as_nanos()).into(),
             );
         }
+        if let Some(count) = self.get_blobs_private_blob_count {
+            environment.insert(
+                "GETH_GETBLOBS_PRIVATE_BLOB_COUNT".into(),
+                count.to_string().into(),
+            );
+        }
 
         Ok(Process {
             path: executable,
@@ -96,5 +103,27 @@ impl Client for Geth {
 
     fn is_el_client(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deserializes_get_blobs_private_blob_count() {
+        let geth: Geth = serde_yaml::from_str(
+            r#"
+get_blobs_latency: 250ms
+get_blobs_private_blob_count: 2
+"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            geth.get_blobs_latency.unwrap().into_inner(),
+            Duration::from_millis(250)
+        );
+        assert_eq!(geth.get_blobs_private_blob_count, Some(2));
     }
 }

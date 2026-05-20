@@ -1,5 +1,5 @@
 diff --git a/eth/catalyst/api.go b/eth/catalyst/api.go
-index 8a4aced04..676a13029 100644
+index 8a4aced04..eb29842c3 100644
 --- a/eth/catalyst/api.go
 +++ b/eth/catalyst/api.go
 @@ -600,6 +600,8 @@ func (api *ConsensusAPI) GetBlobsV2(hashes []common.Hash) ([]*engine.BlobAndProo
@@ -11,12 +11,173 @@ index 8a4aced04..676a13029 100644
  	head := api.eth.BlockChain().CurrentHeader()
  	if api.config().LatestFork(head.Time) < forks.Osaka {
  		return nil, nil
+@@ -628,9 +630,14 @@ func (api *ConsensusAPI) getBlobs(hashes []common.Hash, v2 bool) ([]*engine.Blob
+ 	if err != nil {
+ 		return nil, engine.InvalidParams.With(err)
+ 	}
++	hidePrivateBlobs := !v2 && getBlobsV3PrivateBlobCount > 0 && !api.localBlocks.hasBlobHashes(hashes)
+ 	// Validate the blobs from the pool and assemble the response
+ 	res := make([]*engine.BlobAndProofV2, len(hashes))
++	returned := 0
+ 	for i := range blobs {
++		if hidePrivateBlobs && i < getBlobsV3PrivateBlobCount {
++			continue
++		}
+ 		// The blob has been evicted since the last AvailableBlobs call.
+ 		// Return null if partial response is not allowed.
+ 		if blobs[i] == nil {
+@@ -649,10 +656,11 @@ func (api *ConsensusAPI) getBlobs(hashes []common.Hash, v2 bool) ([]*engine.Blob
+ 			Blob:       blobs[i][:],
+ 			CellProofs: cellProofs,
+ 		}
++		returned++
+ 	}
+-	if len(res) == len(hashes) {
++	if returned == len(hashes) {
+ 		getBlobsRequestCompleteHit.Inc(1)
+-	} else if len(res) > 0 {
++	} else if returned > 0 {
+ 		getBlobsRequestPartialHit.Inc(1)
+ 	} else {
+ 		getBlobsRequestMiss.Inc(1)
+diff --git a/eth/catalyst/api_test.go b/eth/catalyst/api_test.go
+index 1f38c4dd8..8fee33144 100644
+--- a/eth/catalyst/api_test.go
++++ b/eth/catalyst/api_test.go
+@@ -1867,10 +1867,10 @@ func makeMultiBlobTx(chainConfig *params.ChainConfig, nonce uint64, blobCount in
+ 	blobtx := &types.BlobTx{
+ 		ChainID:    uint256.MustFromBig(chainConfig.ChainID),
+ 		Nonce:      nonce,
+-		GasTipCap:  uint256.NewInt(1),
+-		GasFeeCap:  uint256.NewInt(1000),
++		GasTipCap:  uint256.NewInt(params.GWei),
++		GasFeeCap:  uint256.NewInt(params.InitialBaseFee * 3),
+ 		Gas:        21000,
+-		BlobFeeCap: uint256.NewInt(1000),
++		BlobFeeCap: uint256.NewInt(params.BlobTxMinBlobGasprice * 2),
+ 		BlobHashes: blobHashes,
+ 		Value:      uint256.NewInt(100),
+ 		Sidecar:    types.NewBlobTxSidecar(version, blobs, commitments, proofs),
+@@ -1911,7 +1911,11 @@ func newGetBlobEnv(t testing.TB, version byte) (*node.Node, *ConsensusAPI) {
+ 	tx1 := makeMultiBlobTx(&config, 0, 2, 0, key1, version) // blob[0, 2)
+ 	tx2 := makeMultiBlobTx(&config, 0, 2, 2, key2, version) // blob[2, 4)
+ 	tx3 := makeMultiBlobTx(&config, 0, 2, 4, key3, version) // blob[4, 6)
+-	ethServ.TxPool().Add([]*types.Transaction{tx1, tx2, tx3}, true)
++	for _, err := range ethServ.TxPool().Add([]*types.Transaction{tx1, tx2, tx3}, true) {
++		if err != nil {
++			t.Fatalf("failed to add blob transaction: %v", err)
++		}
++	}
+ 
+ 	api := newConsensusAPIWithoutHeartbeat(ethServ)
+ 	return n, api
+@@ -2055,6 +2059,65 @@ func TestGetBlobsV2And3(t *testing.T) {
+ 	}
+ }
+ 
++func TestGetBlobsV3PrivateBlobPartialResponse(t *testing.T) {
++	n, api := newGetBlobEnv(t, 1)
++	defer n.Close()
++	withGetBlobsV3PrivateBlobCount(t, 2)
++
++	hashes, expect := expectedGetBlobsV3Response(0, 4)
++	expect[0] = nil
++	expect[1] = nil
++
++	result, err := api.GetBlobsV3(hashes)
++	if err != nil {
++		t.Fatalf("Unexpected error: %v", err)
++	}
++	if !reflect.DeepEqual(result, expect) {
++		t.Fatalf("Unexpected private blob response")
++	}
++}
++
++func TestGetBlobsV3PrivateBlobLocalPayloadBypass(t *testing.T) {
++	n, api := newGetBlobEnv(t, 1)
++	defer n.Close()
++	withGetBlobsV3PrivateBlobCount(t, 2)
++
++	hashes, expect := expectedGetBlobsV3Response(0, 6)
++	parent := api.eth.BlockChain().CurrentBlock()
++	blockParams := engine.PayloadAttributes{
++		Timestamp:             parent.Time + 1,
++		Random:                common.Hash{1},
++		SuggestedFeeRecipient: testAddr,
++		Withdrawals:           make([]*types.Withdrawal, 0),
++		BeaconRoot:            &common.Hash{42},
++	}
++	fcState := engine.ForkchoiceStateV1{
++		HeadBlockHash: parent.Hash(),
++	}
++	resp, err := api.ForkchoiceUpdatedV3(context.Background(), fcState, &blockParams)
++	if err != nil {
++		t.Fatalf("error preparing payload: %v", err)
++	}
++	if resp.PayloadID == nil {
++		t.Fatal("payload id missing")
++	}
++	envelope, err := api.getPayload(*resp.PayloadID, true, nil, nil)
++	if err != nil {
++		t.Fatalf("error getting payload: %v", err)
++	}
++	if len(envelope.BlobsBundle.Blobs) != len(hashes) {
++		t.Fatalf("local payload blobs = %d, want %d", len(envelope.BlobsBundle.Blobs), len(hashes))
++	}
++
++	result, err := api.GetBlobsV3(hashes)
++	if err != nil {
++		t.Fatalf("Unexpected error: %v", err)
++	}
++	if !reflect.DeepEqual(result, expect) {
++		t.Fatalf("Unexpected local private blob response")
++	}
++}
++
+ // Benchmark GetBlobsV2 internals
+ // Note that this is not an RPC-level benchmark, so JSON-RPC overhead is not included.
+ func BenchmarkGetBlobsV2(b *testing.B) {
+@@ -2074,6 +2137,34 @@ func BenchmarkGetBlobsV2(b *testing.B) {
+ 
+ type getBlobsFn func(hashes []common.Hash) ([]*engine.BlobAndProofV2, error)
+ 
++func withGetBlobsV3PrivateBlobCount(t testing.TB, count int) {
++	t.Helper()
++	previous := getBlobsV3PrivateBlobCount
++	getBlobsV3PrivateBlobCount = count
++	t.Cleanup(func() {
++		getBlobsV3PrivateBlobCount = previous
++	})
++}
++
++func expectedGetBlobsV3Response(start, limit int) ([]common.Hash, []*engine.BlobAndProofV2) {
++	var (
++		vhashes []common.Hash
++		expect  []*engine.BlobAndProofV2
++	)
++	for j := start; j < limit; j++ {
++		vhashes = append(vhashes, testBlobVHashes[j])
++		var cellProofs []hexutil.Bytes
++		for _, proof := range testBlobCellProofs[j] {
++			cellProofs = append(cellProofs, proof[:])
++		}
++		expect = append(expect, &engine.BlobAndProofV2{
++			Blob:       testBlobs[j][:],
++			CellProofs: cellProofs,
++		})
++	}
++	return vhashes, expect
++}
++
+ func runGetBlobs(t testing.TB, getBlobs getBlobsFn, start, limit int, fillRandom bool, expectPartialResponse bool, name string) {
+ 	// Fill the request for retrieving blobs
+ 	var (
 diff --git a/eth/catalyst/getblobs_latency.go b/eth/catalyst/getblobs_latency.go
 new file mode 100644
-index 000000000..23d0cf267
+index 000000000..303da143e
 --- /dev/null
 +++ b/eth/catalyst/getblobs_latency.go
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,73 @@
 +// Copyright 2026 The go-ethereum Authors
 +// This file is part of the go-ethereum library.
 +//
@@ -37,14 +198,21 @@ index 000000000..23d0cf267
 +
 +import (
 +	"os"
++	"strconv"
 +	"time"
 +
 +	"github.com/ethereum/go-ethereum/log"
 +)
 +
-+const getBlobsLatencyEnv = "GETH_GETBLOBS_LATENCY"
++const (
++	getBlobsLatencyEnv          = "GETH_GETBLOBS_LATENCY"
++	getBlobsPrivateBlobCountEnv = "GETH_GETBLOBS_PRIVATE_BLOB_COUNT"
++)
 +
-+var getBlobsV3Latency = parseGetBlobsV3Latency(os.Getenv(getBlobsLatencyEnv))
++var (
++	getBlobsV3Latency          = parseGetBlobsV3Latency(os.Getenv(getBlobsLatencyEnv))
++	getBlobsV3PrivateBlobCount = parseGetBlobsV3PrivateBlobCount(os.Getenv(getBlobsPrivateBlobCountEnv))
++)
 +
 +func parseGetBlobsV3Latency(raw string) time.Duration {
 +	if raw == "" {
@@ -67,12 +235,28 @@ index 000000000..23d0cf267
 +		time.Sleep(getBlobsV3Latency)
 +	}
 +}
++
++func parseGetBlobsV3PrivateBlobCount(raw string) int {
++	if raw == "" {
++		return 0
++	}
++	count, err := strconv.ParseUint(raw, 10, 64)
++	if err != nil {
++		log.Warn("Ignoring invalid GetBlobsV3 private blob count", "env", getBlobsPrivateBlobCountEnv, "value", raw, "err", err)
++		return 0
++	}
++	if count > 128 {
++		log.Warn("Capping GetBlobsV3 private blob count", "env", getBlobsPrivateBlobCountEnv, "value", raw, "max", 128)
++		return 128
++	}
++	return int(count)
++}
 diff --git a/eth/catalyst/getblobs_latency_test.go b/eth/catalyst/getblobs_latency_test.go
 new file mode 100644
-index 000000000..28a91b20d
+index 000000000..e86b867a1
 --- /dev/null
 +++ b/eth/catalyst/getblobs_latency_test.go
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,68 @@
 +// Copyright 2026 The go-ethereum Authors
 +// This file is part of the go-ethereum library.
 +//
@@ -117,3 +301,93 @@ index 000000000..28a91b20d
 +		})
 +	}
 +}
++
++func TestParseGetBlobsV3PrivateBlobCount(t *testing.T) {
++	tests := []struct {
++		name string
++		raw  string
++		want int
++	}{
++		{name: "empty", raw: "", want: 0},
++		{name: "zero", raw: "0", want: 0},
++		{name: "valid", raw: "2", want: 2},
++		{name: "invalid", raw: "some", want: 0},
++		{name: "negative", raw: "-1", want: 0},
++		{name: "too large", raw: "129", want: 128},
++	}
++
++	for _, test := range tests {
++		t.Run(test.name, func(t *testing.T) {
++			got := parseGetBlobsV3PrivateBlobCount(test.raw)
++			if got != test.want {
++				t.Fatalf("parseGetBlobsV3PrivateBlobCount(%q) = %d, want %d", test.raw, got, test.want)
++			}
++		})
++	}
++}
+diff --git a/eth/catalyst/queue.go b/eth/catalyst/queue.go
+index 634dc1b2e..336c099cd 100644
+--- a/eth/catalyst/queue.go
++++ b/eth/catalyst/queue.go
+@@ -107,6 +107,23 @@ func (q *payloadQueue) has(id engine.PayloadID) bool {
+ 	return false
+ }
+ 
++// hasBlobHashes checks whether any tracked local payload contains all the blob
++// hashes requested by a GetBlobs call.
++func (q *payloadQueue) hasBlobHashes(hashes []common.Hash) bool {
++	q.lock.RLock()
++	defer q.lock.RUnlock()
++
++	for _, item := range q.payloads {
++		if item == nil {
++			return false
++		}
++		if item.payload.ContainsBlobHashes(hashes) {
++			return true
++		}
++	}
++	return false
++}
++
+ // headerQueueItem represents an hash->header tuple to store until it's retrieved
+ // or evicted.
+ type headerQueueItem struct {
+diff --git a/miner/payload_building.go b/miner/payload_building.go
+index db8126828..f7112a947 100644
+--- a/miner/payload_building.go
++++ b/miner/payload_building.go
+@@ -143,6 +143,33 @@ func (payload *Payload) update(r *newPayloadResult, elapsed time.Duration) (resu
+ 	return
+ }
+ 
++// ContainsBlobHashes reports whether the latest full payload contains all of
++// the requested blob hashes. It does not resolve the payload or stop background
++// payload building.
++func (payload *Payload) ContainsBlobHashes(hashes []common.Hash) bool {
++	if len(hashes) == 0 {
++		return false
++	}
++	payload.lock.Lock()
++	defer payload.lock.Unlock()
++
++	if payload.full == nil {
++		return false
++	}
++	available := make(map[common.Hash]struct{})
++	for _, tx := range payload.full.Transactions() {
++		for _, hash := range tx.BlobHashes() {
++			available[hash] = struct{}{}
++		}
++	}
++	for _, hash := range hashes {
++		if _, ok := available[hash]; !ok {
++			return false
++		}
++	}
++	return true
++}
++
+ // Resolve returns the latest built payload and also terminates the background
+ // thread for updating payload. It's safe to be called multiple times.
+ func (payload *Payload) Resolve() *engine.ExecutionPayloadEnvelope {

@@ -26,6 +26,22 @@ the monitoring node is `node5monitoring`, the TSDB is written to:
 Consensus client scrape targets include a static `consensus_client` label with
 the client family, currently `lighthouse` or `prysm`.
 
+## Private Blob Checks
+
+When `geth.get_blobs_private_blob_count` is enabled, useful checks are:
+
+```promql
+rate(beacon_engine_getBlobsV3_partial_responses_total{job="consensus_clients"}[5m])
+```
+
+```promql
+sum by (instance) (rate(beacon_partial_message_useful_cells_total[5m]))
+```
+
+The first query should increase when non-proposer nodes receive partial
+GetBlobsV3 responses. The second confirms that partial messages are contributing
+useful cells.
+
 ## View Metrics After a Run
 
 The easiest way to inspect a finished run is to start the offline viewer stack:
