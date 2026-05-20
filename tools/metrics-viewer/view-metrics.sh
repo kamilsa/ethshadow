@@ -25,11 +25,15 @@ if [[ -z "$run_dir" ]]; then
 fi
 
 run_dir="$(cd "$run_dir" && pwd)"
-prometheus_src="$run_dir/node5monitoring/prometheus"
-if [[ ! -d "$prometheus_src" ]]; then
-  echo "Prometheus data not found at $prometheus_src"
+mapfile -t prometheus_dirs < <(
+  find "$run_dir" -mindepth 2 -maxdepth 2 -type d -path "$run_dir/node*monitoring/prometheus" | sort
+)
+if [[ "${#prometheus_dirs[@]}" -ne 1 ]]; then
+  echo "Expected one Prometheus data directory under $run_dir/node*monitoring/prometheus, found ${#prometheus_dirs[@]}"
+  printf '  %s\n' "${prometheus_dirs[@]}"
   exit 1
 fi
+prometheus_src="${prometheus_dirs[0]}"
 
 viewer_dir="$repo_root/.metrics-viewer/$(basename "$run_dir")"
 rm -rf "$viewer_dir"
