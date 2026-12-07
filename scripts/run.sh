@@ -10,8 +10,9 @@
 #   PARALLELISM   Shadow worker threads                         (default: all CPUs in CPUS)
 #   CPUS          taskset CPU list the whole run is pinned to   (default: no pinning)
 #   GEN_ONLY=1    stop after generating the Shadow configuration
+#   SHADOW_ARGS   further options for Shadow
 #
-# Writes <out-dir>/{config.yaml,config.yaml.manifest.json,run.json,mem.tsv,shadow.log} next to
+# Writes <out-dir>/{config.yaml,config.yaml.manifest.json,run.json,mem.tsv,mem-procs.tsv,shadow.log} next to
 # what ethshadow and Shadow write there.
 set -euo pipefail
 
@@ -62,6 +63,19 @@ mv "$staging/config.yaml" "$staging/config.yaml.manifest.json" "$out/"
       index($0, bin "/otlp-sink") { other += $1; next }
       $2 ~ /(^|\/)shadow$/ { shadow += $1 }
       END { printf "%d\t%d\t%d\t%d\t%d\t%d\t%d\n", now, shadow, bn, vc, geth, other, avail }'
+    # Once a minute, every process on its own: resident kB, CPU seconds so far, role, node.
+    if [ $(( $(date +%s) / 10 % 6 )) = 0 ]; then
+      ps -eo rss=,cputimes=,args= | awk -v now="$(date +%s)" -v bin="$BIN_DIR" -v run="$out/" '
+        index($0, bin "/") {
+          role = "other"
+          if ($0 ~ / beacon_node /) role = "beacon"; else if ($0 ~ / validator_client /) role = "validator"
+          else if ($0 ~ / boot_node /) role = "bootnode"; else if (index($3, "/geth")) role = "geth"
+          else if (index($3, "/otlp-sink")) role = "sink"
+          node = "?"; at = index($0, run "node")
+          if (at) { node = substr($0, at + length(run)); sub(/[\/ "].*/, "", node) }
+          printf "%d\t%d\t%d\t%s\t%s\n", now, $1, $2, role, node
+        }' >> "$out/mem-procs.tsv"
+    fi
   done
 ) > "$out/mem.tsv" &
 sampler=$!
@@ -69,7 +83,7 @@ trap 'kill $sampler 2>/dev/null || true; rm -rf "$staging"' EXIT
 
 start=$(date +%s)
 status=0
-"${pin[@]}" shadow -d "$out/shadow" "$out/shadow.yaml" > "$out/shadow.log" 2>&1 || status=$?
+"${pin[@]}" shadow ${SHADOW_ARGS:-} -d "$out/shadow" "$out/shadow.yaml" > "$out/shadow.log" 2>&1 || status=$?
 end=$(date +%s)
 kill $sampler 2>/dev/null || true
 
