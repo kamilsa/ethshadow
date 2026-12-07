@@ -100,6 +100,8 @@ def main():
     parser.add_argument("--epochs", type=int, required=True, help="epochs to simulate after genesis")
     parser.add_argument("--genesis-delay", type=int, default=120, help="simulated seconds before genesis")
     parser.add_argument("--stop-time-s", type=int, help="stop here instead of after --epochs (diagnostic runs)")
+    parser.add_argument("--heartbeat-s", type=int, default=60,
+                        help="simulated seconds between Shadow's heartbeat log lines, which pair wall and simulated time")
     parser.add_argument("--bin-dir", required=True, help="directory with lighthouse-sim, lcli-sim, geth, otlp-sink")
     parser.add_argument("--keys-dir", required=True, help="output directory of lcli pq-sim-keys")
     parser.add_argument("--prover-model", required=True, help="JSON model of the mock prover")
@@ -205,6 +207,7 @@ def main():
         f"  seed: {args.seed}",
     ]
     lines.append(f"  parallelism: {args.parallelism}")
+    lines.append(f"  heartbeat_interval: {args.heartbeat_s} s")
     lines += [
         # Shadow's memory manager segfaults geth built with Go 1.26 at start.
         "experimental:",
