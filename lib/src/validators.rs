@@ -17,6 +17,8 @@ pub struct ValidatorManager {
     remainder: usize,
     already_assigned: usize,
     idx: usize,
+    /// Pre-generated keys (`genesis.pq_keys_dir`), used instead of the key generator.
+    pq_keys_dir: Option<PathBuf>,
 }
 impl ValidatorManager {
     pub fn new(
@@ -81,6 +83,7 @@ impl ValidatorManager {
             remainder,
             already_assigned: 0,
             idx: 0,
+            pq_keys_dir: config.genesis.pq_keys_dir.clone(),
         })
     }
 
@@ -102,6 +105,26 @@ impl ValidatorManager {
         }
         let start = self.already_assigned;
         let end = start + count;
+
+        if let Some(keys_dir) = &self.pq_keys_dir {
+            // Validator clients take the `node-<n>` directories in the order they are generated.
+            let base_path = keys_dir.join(format!("node-{}", self.idx));
+            let found = std::fs::read_dir(base_path.join("keys"))?.count();
+            if found != count {
+                return Err(Error::PqKeyCountMismatch(
+                    base_path.display().to_string(),
+                    found,
+                    count,
+                ));
+            }
+            self.already_assigned = end;
+            self.idx += 1;
+            return Ok(ValidatorSet {
+                base_path,
+                count,
+                pregenerated: true,
+            });
+        }
 
         let mut data_mount = self.output_path.as_os_str().to_owned();
         data_mount.push(":/data");
@@ -143,6 +166,7 @@ impl ValidatorManager {
         Ok(ValidatorSet {
             base_path,
             count: end - start,
+            pregenerated: false,
         })
     }
 
@@ -155,6 +179,7 @@ impl ValidatorManager {
 pub struct ValidatorSet {
     base_path: PathBuf,
     count: usize,
+    pregenerated: bool,
 }
 
 impl ValidatorSet {
@@ -164,5 +189,11 @@ impl ValidatorSet {
 
     pub fn count(&self) -> usize {
         self.count
+    }
+
+    /// Whether the keys belong to a directory that outlives this run and must be copied, not
+    /// moved, into the node.
+    pub fn pregenerated(&self) -> bool {
+        self.pregenerated
     }
 }

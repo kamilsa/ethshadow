@@ -18,7 +18,17 @@ pub struct ShadowConfig(pub Mapping);
 pub struct Host {
     pub ip_addr: String,
     pub network_node_id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host_options: Option<HostOptions>,
     pub processes: Vec<Process>,
+}
+
+/// The per-host Shadow options this tool sets.
+#[derive(Serialize, Debug, Clone)]
+pub struct HostOptions {
+    pub pcap_enabled: bool,
+    /// Bytes kept of each packet. Headers are enough for traffic over time.
+    pub pcap_capture_size: CowStr,
 }
 
 #[derive(Serialize, Debug, Clone)]

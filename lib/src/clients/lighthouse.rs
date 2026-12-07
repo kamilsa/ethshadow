@@ -1,3 +1,4 @@
+use crate::clients::render;
 use crate::clients::Client;
 use crate::clients::CommonParams;
 use crate::clients::{BEACON_API_PORT, CL_PROMETHEUS_PORT, ENGINE_API_PORT};
@@ -6,7 +7,6 @@ use crate::node::{NodeInfo, SimulationContext};
 use crate::validators::ValidatorSet;
 use crate::Error;
 use serde::Deserialize;
-use std::collections::HashMap;
 
 const PORT: &str = "31000";
 
@@ -53,13 +53,21 @@ impl Client for Lighthouse {
             format!("{ip}:{CL_PROMETHEUS_PORT}"),
         );
 
+        // A node listed before every boot node (or a network without one) has none.
+        let bootnodes = ctx.cl_bootnode_enrs();
+        let bootnodes = if bootnodes.is_empty() {
+            String::new()
+        } else {
+            format!("--boot-nodes {} ", bootnodes.join(","))
+        };
+
         let mut args = format!(
             "--testnet-dir \"{}\" \
                 beacon_node \
                 --datadir \"{dir}\" \
                 --execution-endpoint http://localhost:{ENGINE_API_PORT} \
                 --execution-jwt \"{}\" \
-                --boot-nodes {} \
+                {bootnodes}\
                 --port {PORT} \
                 --enr-address {ip} \
                 --enr-udp-port {PORT} \
@@ -71,9 +79,13 @@ impl Client for Lighthouse {
                 --metrics {}",
             ctx.metadata_path().to_str().ok_or(Error::NonUTF8Path)?,
             ctx.jwt_path().to_str().ok_or(Error::NonUTF8Path)?,
-            ctx.cl_bootnode_enrs().join(","),
-            self.common
-                .arguments("--disable-quic --disable-upnp --disable-packet-filter"),
+            render(
+                &self
+                    .common
+                    .arguments("--disable-quic --disable-upnp --disable-packet-filter"),
+                node,
+                ctx
+            ),
         );
         if self.lower_target_peers && ctx.num_cl_clients() <= 100 {
             args.push_str(&format!(" --target-peers {}", ctx.num_cl_clients() - 1));
@@ -82,7 +94,7 @@ impl Client for Lighthouse {
         Ok(Process {
             path: self.common.executable_or("lighthouse"),
             args,
-            environment: HashMap::new(),
+            environment: self.common.environment(node, ctx),
             expected_final_state: "running".into(),
             start_time: "5s".into(),
         })

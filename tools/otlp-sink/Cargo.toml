@@ -1,0 +1,8 @@
+[package]
+name = "otlp-sink"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3"
+description = "Writes OTLP/HTTP export requests to a file, for nodes of a simulated network"
+
+[dependencies]

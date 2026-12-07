@@ -139,7 +139,27 @@ pub fn write_config(
     }
     //export(file, "ADDITIONAL_PRELOADED_CONTRACTS", )?;
 
+    for (key, value) in &genesis.extra_env {
+        export(file, key, value)?;
+    }
+
     Ok(())
+}
+
+/// Put the pre-generated XMSS public keys and VRF roots where the generator looks for them,
+/// so that it derives none itself. Returns whether there were any.
+pub fn stage_pq_pubkeys(genesis: &Genesis, output_path: &Path) -> Result<bool, Error> {
+    let Some(keys_dir) = genesis.pq_keys_dir.as_ref() else {
+        return Ok(false);
+    };
+    let name = genesis
+        .pq_pubkey_cache_name
+        .as_deref()
+        .ok_or(Error::MissingPqPubkeyCacheName)?;
+    let cache = output_path.join("xmss-pubkey-cache");
+    fs::create_dir_all(&cache)?;
+    fs::copy(keys_dir.join("validator.bin"), cache.join(name))?;
+    Ok(true)
 }
 
 fn export<W: Write, V: Display>(file: &mut W, key: &str, value: V) -> std::io::Result<()> {
@@ -158,7 +178,7 @@ fn export_optional<W: Write, V: Display>(
     }
 }
 
-pub fn generate(image_name: &str, output_path: &Path) -> Result<(), Error> {
+pub fn generate(image_name: &str, output_path: &Path, normalize: bool) -> Result<(), Error> {
     let mut data_mount = output_path.as_os_str().to_owned();
     data_mount.push(":/data");
     let mut config_mount = output_path.as_os_str().to_owned();
@@ -175,7 +195,9 @@ pub fn generate(image_name: &str, output_path: &Path) -> Result<(), Error> {
             .arg("all"),
     )?;
     if status.success() {
-        normalize_config(output_path)?;
+        if normalize {
+            normalize_config(output_path)?;
+        }
         Ok(())
     } else {
         Err(Error::ChildProcessFailure(image_name.to_string()))

@@ -92,6 +92,7 @@ pub fn generate<T: TryInto<FullConfig, Error = Error>>(
         validators.total_count(),
         output_path.clone(),
     )?;
+    genesis::stage_pq_pubkeys(&ethshadow_config.genesis, &output_path)?;
     genesis::generate(
         ethshadow_config
             .genesis
@@ -99,6 +100,7 @@ pub fn generate<T: TryInto<FullConfig, Error = Error>>(
             .as_deref()
             .unwrap_or(DEFAULT_GENESIS_GEN_IMAGE),
         &output_path,
+        ethshadow_config.genesis.normalize_config.unwrap_or(true),
     )?;
 
     debug!("Generating network graph");
@@ -135,6 +137,7 @@ pub fn generate<T: TryInto<FullConfig, Error = Error>>(
         &mut shadow_config,
         network_graph,
         validators,
+        ethshadow_config.genesis.pq_keys_dir.clone(),
     );
     node_manager.generate_nodes()?;
 

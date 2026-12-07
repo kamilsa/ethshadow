@@ -14,8 +14,9 @@ use crate::CowStr;
 use humantime_serde::Serde as HumanReadable;
 use itertools::Itertools;
 use serde::{Deserialize, Deserializer};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Debug;
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// Options contained in the configuration file.
@@ -57,6 +58,7 @@ fn deserialize_nodes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<SugaredNode>
                 clients: default_boot_clients(),
                 count: NodeCount::TotalCount(1),
                 tag: Some("boot".into()),
+                pcap: false,
             },
             SugaredNode {
                 locations: OneOrMany::One("europe".into()),
@@ -64,6 +66,7 @@ fn deserialize_nodes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<SugaredNode>
                 clients: HashMap::new(),
                 count: NodeCount::TotalCount(count),
                 tag: None,
+                pcap: false,
             },
         ],
         NodeConfig::Detailed(vec) => vec,
@@ -82,6 +85,9 @@ struct SugaredNode {
     pub count: NodeCount,
     #[serde(default)]
     pub tag: Option<String>,
+    /// Have Shadow write a packet capture (headers only) for each of these hosts.
+    #[serde(default)]
+    pub pcap: bool,
 }
 
 impl SugaredNode {
@@ -160,6 +166,20 @@ pub struct Genesis {
     pub data_column_sidecar_subnet_count: Option<u64>,
     pub max_blobs_per_block: Option<u64>,
     pub premine: Option<HashMap<String, String>>,
+    /// Further `export KEY="value"` lines for the genesis generator's `values.env`, written
+    /// after the ones above (so they win). For forks this tool has no dedicated key for.
+    pub extra_env: BTreeMap<String, String>,
+    /// Rewrite the generated `config.yaml` for the Fulu-era clients (the default). Set to
+    /// `false` when the generator image and the clients agree on the config as generated.
+    pub normalize_config: Option<bool>,
+    /// A directory written by `lcli pq-sim-keys`: `validator.bin`, `validator.vrf` and one
+    /// `node-<n>/{keys,secrets}` per validator client, in node order. When set, validator
+    /// keys are taken from it instead of being generated from the mnemonic.
+    pub pq_keys_dir: Option<PathBuf>,
+    /// The name the genesis generator expects `validator.bin` under in its XMSS public key
+    /// cache: `<mnemonic fingerprint>-<chain id>-validator.bin`. The file is copied to
+    /// `xmss-pubkey-cache/` in the output directory, mounted at `/data/xmss-pubkey-cache`.
+    pub pq_pubkey_cache_name: Option<String>,
 }
 
 #[derive(Default, Deserialize, Clone, Debug)]
@@ -354,6 +374,7 @@ impl EthShadowConfig {
         self.add_builtin_client("lighthouse", Lighthouse::default());
         self.add_builtin_client("lighthouse_vc", LighthouseValidatorClient::default());
         self.add_builtin_client("prometheus", Prometheus::default());
+        self.add_builtin_client("exec", crate::clients::exec::Exec::default());
     }
 
     pub fn add_builtin_location<const N: usize>(
@@ -435,6 +456,7 @@ impl EthShadowConfig {
                             clients,
                             count: node.count_per_combination()?,
                             tag: node.tag.as_deref(),
+                            pcap: node.pcap,
                         });
                     }
                 }
@@ -452,6 +474,7 @@ pub struct Node<'a> {
     pub clients: Vec<&'a dyn Client>,
     pub count: usize,
     pub tag: Option<&'a str>,
+    pub pcap: bool,
 }
 
 pub const DEFAULT_GENESIS_GEN_IMAGE: &str = "ethpandaops/ethereum-genesis-generator:6.0.5";

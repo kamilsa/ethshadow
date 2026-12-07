@@ -57,4 +57,8 @@ pub enum Error {
         "You must specify a reliability and location, and no network_node_id in your custom hosts"
     )]
     InvalidShadowHost,
+    #[error("genesis.pq_keys_dir needs genesis.pq_pubkey_cache_name")]
+    MissingPqPubkeyCacheName,
+    #[error("{0} holds {1} validator keystores, but the validator client wants {2}")]
+    PqKeyCountMismatch(String, usize, usize),
 }

@@ -4,6 +4,7 @@ use crate::validators::ValidatorSet;
 use crate::CowStr;
 use crate::Error;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::fmt::Debug;
 
 const ENGINE_API_PORT: &str = "21001";
@@ -14,6 +15,7 @@ const VC_PROMETHEUS_PORT: &str = "32002";
 const EL_PROMETHEUS_PORT: &str = "32003";
 
 pub mod blobssss;
+pub mod exec;
 pub mod geth;
 pub mod geth_bootnode;
 pub mod lighthouse;
@@ -62,6 +64,8 @@ pub struct CommonParams {
     pub executable: String,
     pub extra_args: String,
     pub use_recommended_args: bool,
+    /// Environment of the process. Values may use the placeholders of [`render`].
+    pub environment: HashMap<String, String>,
 }
 
 impl Default for CommonParams {
@@ -70,8 +74,22 @@ impl Default for CommonParams {
             executable: String::new(),
             extra_args: String::new(),
             use_recommended_args: true,
+            environment: HashMap::new(),
         }
     }
+}
+
+/// Fill the per-node placeholders of an argument string or environment value:
+/// `{node_name}` (the Shadow host name), `{node_dir}`, `{ip}` and `{pq_keys_dir}`.
+pub fn render(text: &str, node: &NodeInfo, ctx: &SimulationContext) -> String {
+    let mut text = text
+        .replace("{node_name}", node.name())
+        .replace("{node_dir}", &node.dir().to_string_lossy())
+        .replace("{ip}", &node.ip().to_string());
+    if let Some(keys_dir) = ctx.pq_keys_dir() {
+        text = text.replace("{pq_keys_dir}", &keys_dir.to_string_lossy());
+    }
+    text
 }
 
 impl CommonParams {
@@ -89,6 +107,14 @@ impl CommonParams {
         } else {
             self.extra_args.clone()
         }
+    }
+
+    /// The configured environment with its placeholders filled.
+    pub fn environment(&self, node: &NodeInfo, ctx: &SimulationContext) -> HashMap<CowStr, CowStr> {
+        self.environment
+            .iter()
+            .map(|(key, value)| (key.clone().into(), render(value, node, ctx).into()))
+            .collect()
     }
 
     pub fn has_extra_arg(&self, arg: &str) -> bool {

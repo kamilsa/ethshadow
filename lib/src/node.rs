@@ -1,6 +1,6 @@
 use crate::clients::{Client, ValidatorDemand};
 use crate::config::ethshadow::Node;
-use crate::config::shadow::Host;
+use crate::config::shadow::{Host, HostOptions};
 use crate::config::ShadowConfig;
 use crate::network_graph::NetworkGraph;
 use crate::validators::ValidatorManager;
@@ -22,6 +22,7 @@ pub struct NodeManager<'c, 'n> {
 }
 
 pub struct NodeInfo<'a> {
+    name: String,
     ip: Ipv4Addr,
     dir: PathBuf,
     location: &'a str,
@@ -35,6 +36,7 @@ impl<'c, 'n> NodeManager<'c, 'n> {
         shadow_config: &'c mut ShadowConfig,
         network_nodes: Box<dyn NetworkGraph + 'n>,
         validator_manager: ValidatorManager,
+        pq_keys_dir: Option<PathBuf>,
     ) -> Self {
         let mut num_el_clients = 0;
         let mut num_cl_clients = 0;
@@ -55,6 +57,7 @@ impl<'c, 'n> NodeManager<'c, 'n> {
             base_dir.join("jwt/jwtsecret"),
             num_el_clients,
             num_cl_clients,
+            pq_keys_dir,
         );
         Self {
             ctx,
@@ -73,6 +76,7 @@ impl<'c, 'n> NodeManager<'c, 'n> {
         clients: &[&dyn Client],
         location: &'n str,
         reliability: &'n str,
+        pcap: bool,
     ) -> Result<(), Error> {
         let idx = self.used_ips.len();
         let name = format!("node{idx}{tag}");
@@ -89,6 +93,7 @@ impl<'c, 'n> NodeManager<'c, 'n> {
         }
 
         let node = NodeInfo {
+            name: name.clone(),
             ip,
             dir,
             location,
@@ -101,6 +106,10 @@ impl<'c, 'n> NodeManager<'c, 'n> {
                 .network_nodes
                 .assign_network_node(location, reliability)?
                 .id(),
+            host_options: pcap.then(|| HostOptions {
+                pcap_enabled: true,
+                pcap_capture_size: "128 B".into(),
+            }),
             processes: vec![],
         };
 
@@ -126,6 +135,7 @@ impl<'c, 'n> NodeManager<'c, 'n> {
                     &node.clients,
                     node.location,
                     node.reliability,
+                    node.pcap,
                 )?;
             }
         }
@@ -149,6 +159,11 @@ fn client_start_order(client: &dyn Client) -> u8 {
 }
 
 impl<'a> NodeInfo<'a> {
+    /// The Shadow host name, `node<index><tag>`.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     pub fn ip(&self) -> Ipv4Addr {
         self.ip
     }
@@ -193,6 +208,7 @@ pub struct SimulationContext<'a> {
     vc_monitoring_endpoints: HashMap<(&'a str, &'a str), Vec<String>>,
     num_el_clients: usize,
     num_cl_clients: usize,
+    pq_keys_dir: Option<PathBuf>,
 }
 
 impl<'a> SimulationContext<'a> {
@@ -202,6 +218,7 @@ impl<'a> SimulationContext<'a> {
         jwt_path: PathBuf,
         num_el_clients: usize,
         num_cl_clients: usize,
+        pq_keys_dir: Option<PathBuf>,
     ) -> Self {
         Self {
             rng,
@@ -216,7 +233,13 @@ impl<'a> SimulationContext<'a> {
             vc_monitoring_endpoints: HashMap::new(),
             num_el_clients,
             num_cl_clients,
+            pq_keys_dir,
         }
+    }
+
+    /// `genesis.pq_keys_dir`, if validator keys are pre-generated.
+    pub fn pq_keys_dir(&self) -> Option<&Path> {
+        self.pq_keys_dir.as_deref()
     }
 
     pub fn rng(&mut self) -> &mut StdRng {
