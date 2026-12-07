@@ -202,6 +202,9 @@ def main():
     if args.parallelism:
         lines.append(f"  parallelism: {args.parallelism}")
     lines += [
+        # Shadow's memory manager segfaults geth built with Go 1.26 at start.
+        "experimental:",
+        "  use_memory_manager: false",
         "ethereum:",
         f"  validators: {VALIDATORS}",
         "  genesis:",
