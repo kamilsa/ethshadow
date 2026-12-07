@@ -33,6 +33,9 @@ PUBKEY_CACHE_NAME = f"04b1a557269e5e1b-{CHAIN_ID}-validator.bin"
 GENESIS_IMAGE = "ethpandaops/ethereum-genesis-generator:pq"
 FEE_RECIPIENT = "0x8943545177806ED17B9F23F0a21ee5948eCaa776"
 SECONDS_PER_EPOCH = 32 * 12
+# No log files: stdout has the info-level log already, and the debug-level files (libp2p.log
+# above all, 0.4 GB per node in two epochs) are a write per line that Shadow has to emulate.
+NO_LOGFILE = "--logfile-max-number 0"
 
 # pq-devnet-2's classes: (down, up, added latency in ms). Shadow has no jitter, so the note's
 # "15 +- 5 ms" and "40 +- 10 ms" are fixed at their centre.
@@ -118,7 +121,7 @@ def main():
         "--listen-address 0.0.0.0 --quic-port 31010 --enr-quic-port 31010 "
         "--subscribe-all-subnets "
         f"--suggested-fee-recipient {FEE_RECIPIENT} "
-        f"--debug-level {args.log_level} "
+        f"--debug-level {args.log_level} {NO_LOGFILE} "
         "--pq-timing-output {node_dir}/pq-timing"
     )
     bn_env = {"LIGHTHOUSE_SIM_PROVER_MODEL": args.prover_model}
@@ -166,7 +169,7 @@ def main():
         vc = client(f"vc_{validators}", type="lighthouse_vc", executable=lighthouse,
                     validators=validators,
                     extra_args="--vrf-state-url {pq_keys_dir}/validator.vrf "
-                               f"--debug-level {args.log_level}")
+                               f"--debug-level {args.log_level} {NO_LOGFILE}")
         for region, in_region in spread(count):
             first = (class_name, region) not in seen
             seen.add((class_name, region))
