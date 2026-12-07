@@ -7,7 +7,7 @@
 #   BIN_DIR       directory with lighthouse-sim, lcli-sim, geth, otlp-sink, ethshadow  (required)
 #   PROVER_MODEL  JSON model of the mock prover                                       (required)
 #   KEYS_ROOT     where key material is kept between runs       (default: <out-dir>/../keys)
-#   PARALLELISM   Shadow worker threads                         (default: all CPUs in CPUS)
+#   PARALLELISM   Shadow worker threads              (default: every CPU the run may use)
 #   CPUS          taskset CPU list the whole run is pinned to   (default: no pinning)
 #   GEN_ONLY=1    stop after generating the Shadow configuration
 #   SHADOW_ARGS   further options for Shadow
@@ -31,12 +31,13 @@ trap 'rm -rf "$staging"' EXIT
 pin=()
 if [ -n "${CPUS:-}" ]; then
   pin=(taskset -c "$CPUS")
-  : "${PARALLELISM:=$(taskset -c "$CPUS" nproc)}"
 fi
+# Shadow runs on ONE worker thread unless told otherwise (its "0" does not mean all cores).
+: "${PARALLELISM:=$("${pin[@]}" nproc)}"
 
 nodes=$(python3 "$here/gen_config.py" --scenario "$scenario" --epochs "$epochs" \
   --bin-dir "$BIN_DIR" --keys-dir "$keys" --prover-model "$PROVER_MODEL" \
-  --parallelism "${PARALLELISM:-0}" --out "$staging/config.yaml" "$@")
+  --parallelism "$PARALLELISM" --out "$staging/config.yaml" "$@")
 
 # Keys depend on the node layout and the chain only; keep them for the next run of the scenario.
 if [ ! -f "$keys/.done" ] || [ "$(cat "$keys/.done")" != "$nodes" ]; then
@@ -89,7 +90,7 @@ kill $sampler 2>/dev/null || true
 
 cat > "$out/run.json" <<EOF
 {"scenario": "$scenario", "epochs": $epochs, "shadow_exit": $status, "wall_s": $((end - start)),
- "start_unix": $start, "cpus": "${CPUS:-all}", "parallelism": ${PARALLELISM:-0},
+ "start_unix": $start, "cpus": "${CPUS:-all}", "parallelism": $PARALLELISM,
  "host": "$(hostname)", "shadow": "$(shadow --version | head -1)",
  "lighthouse_sha256": "$(sha256sum "$BIN_DIR/lighthouse-sim" | cut -d' ' -f1)",
  "geth_sha256": "$(sha256sum "$BIN_DIR/geth" | cut -d' ' -f1)",

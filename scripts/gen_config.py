@@ -101,7 +101,8 @@ def main():
     parser.add_argument("--keys-dir", required=True, help="output directory of lcli pq-sim-keys")
     parser.add_argument("--prover-model", required=True, help="JSON model of the mock prover")
     parser.add_argument("--committee-counts", default="16,8,4,2,1", help="X_COMMITTEE_COUNTS")
-    parser.add_argument("--parallelism", type=int, default=0, help="Shadow worker threads (0: all cores)")
+    parser.add_argument("--parallelism", type=int, required=True,
+                        help="Shadow worker threads. Shadow itself defaults to one.")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--telemetry-interval-ms", type=int, default=100)
     parser.add_argument("--log-level", default="info")
@@ -200,8 +201,7 @@ def main():
         "  progress: true",
         f"  seed: {args.seed}",
     ]
-    if args.parallelism:
-        lines.append(f"  parallelism: {args.parallelism}")
+    lines.append(f"  parallelism: {args.parallelism}")
     lines += [
         # Shadow's memory manager segfaults geth built with Go 1.26 at start.
         "experimental:",
