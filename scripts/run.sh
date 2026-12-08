@@ -17,6 +17,7 @@
 set -euo pipefail
 
 scenario=$1; epochs=$2; out=$3; shift 3
+gen_args="$*"
 here=$(cd "$(dirname "$0")" && pwd)
 : "${BIN_DIR:?}" "${PROVER_MODEL:?}"
 CHAIN_ID=3151908
@@ -89,7 +90,7 @@ end=$(date +%s)
 kill $sampler 2>/dev/null || true
 
 cat > "$out/run.json" <<EOF
-{"scenario": "$scenario", "epochs": $epochs, "shadow_exit": $status, "wall_s": $((end - start)),
+{"scenario": "$scenario", "epochs": $epochs, "gen_args": "$gen_args", "shadow_exit": $status, "wall_s": $((end - start)),
  "start_unix": $start, "cpus": "${CPUS:-all}", "parallelism": $PARALLELISM,
  "host": "$(hostname)", "shadow": "$(shadow --version | head -1)",
  "lighthouse_sha256": "$(sha256sum "$BIN_DIR/lighthouse-sim" | cut -d' ' -f1)",

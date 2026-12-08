@@ -111,6 +111,9 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--telemetry-interval-ms", type=int, default=100)
     parser.add_argument("--log-level", default="info")
+    parser.add_argument("--subscribe-all-subnets-on", choices=["all", "supernode"], default="all",
+                        help="beacon nodes started with --subscribe-all-subnets: every class (as on "
+                             "pq-devnet-1) or supernodes only")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -121,7 +124,6 @@ def main():
     bn_args = (
         "--disable-upnp --disable-packet-filter --disable-enr-auto-update "
         "--listen-address 0.0.0.0 --quic-port 31010 --enr-quic-port 31010 "
-        "--subscribe-all-subnets "
         f"--suggested-fee-recipient {FEE_RECIPIENT} "
         f"--debug-level {args.log_level} {NO_LOGFILE} "
         "--pq-timing-output {node_dir}/pq-timing"
@@ -153,6 +155,8 @@ def main():
            extra_args="127.0.0.1:4318 {node_dir}/otlp.bin", start_time="1s")
     for class_name in CLASSES:
         extra = " --supernode" if class_name == "supernode" else ""
+        if args.subscribe_all_subnets_on == "all" or class_name == "supernode":
+            extra += " --subscribe-all-subnets"
         client(f"bn_{class_name}", type="lighthouse", executable=lighthouse,
                use_recommended_args=False, extra_args=bn_args + extra, environment=bn_env)
         client(f"bn_{class_name}_profiled", type="lighthouse", executable=lighthouse,
