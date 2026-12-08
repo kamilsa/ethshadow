@@ -98,6 +98,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--scenario", required=True, choices=["full", "smoke2", "smoke1"])
     parser.add_argument("--epochs", type=int, required=True, help="epochs to simulate after genesis")
+    parser.add_argument("--distinct-aggregates", action="store_true",
+                        help="every aggregator of a committee leaves out a different signature, "
+                             "so that four aggregates per committee travel instead of one")
     parser.add_argument("--genesis-delay", type=int, default=120, help="simulated seconds before genesis")
     parser.add_argument("--stop-time-s", type=int, help="stop here instead of after --epochs (diagnostic runs)")
     parser.add_argument("--heartbeat-s", type=int, default=60,
@@ -129,6 +132,10 @@ def main():
         "--pq-timing-output {node_dir}/pq-timing"
     )
     bn_env = {"LIGHTHOUSE_SIM_PROVER_MODEL": args.prover_model}
+    if args.distinct_aggregates:
+        # The aggregator at position p proves all signatures but the p-th, so that no aggregate of a
+        # committee covers another and all four are published and forwarded.
+        bn_env["LIGHTHOUSE_SIM_DISTINCT_AGGREGATES"] = "1"
     telemetry_env = {
         "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
         "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": "http://127.0.0.1:4318/v1/logs",
