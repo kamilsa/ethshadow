@@ -114,6 +114,9 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--telemetry-interval-ms", type=int, default=100)
     parser.add_argument("--log-level", default="info")
+    parser.add_argument("--target-peers", default="", metavar="CLASS=N[,CLASS=N]",
+                        help="Lighthouse --target-peers for the beacon nodes of a class, e.g. "
+                             "small=50,large=100; the other classes keep Lighthouse's default of 200")
     parser.add_argument("--subscribe-all-subnets-on", choices=["all", "supernode"], default="all",
                         help="beacon nodes started with --subscribe-all-subnets: every class (as on "
                              "pq-devnet-1) or supernodes only")
@@ -124,6 +127,12 @@ def main():
     assert sum(validators * nodes for _, validators, nodes in groups) == VALIDATORS
 
     lighthouse = f"{args.bin_dir}/lighthouse-sim"
+    target_peers = {}
+    for item in filter(None, args.target_peers.split(",")):
+        class_name, _, count = item.partition("=")
+        if class_name not in ("supernode", "large", "small") or not count.isdigit():
+            parser.error(f"--target-peers: expected CLASS=N, got {item!r}")
+        target_peers[class_name] = int(count)
     bn_args = (
         "--disable-upnp --disable-packet-filter --disable-enr-auto-update "
         "--listen-address 0.0.0.0 --quic-port 31010 --enr-quic-port 31010 "
@@ -164,6 +173,8 @@ def main():
         extra = " --supernode" if class_name == "supernode" else ""
         if args.subscribe_all_subnets_on == "all" or class_name == "supernode":
             extra += " --subscribe-all-subnets"
+        if class_name in target_peers:
+            extra += f" --target-peers {target_peers[class_name]}"
         client(f"bn_{class_name}", type="lighthouse", executable=lighthouse,
                use_recommended_args=False, extra_args=bn_args + extra, environment=bn_env)
         client(f"bn_{class_name}_profiled", type="lighthouse", executable=lighthouse,
