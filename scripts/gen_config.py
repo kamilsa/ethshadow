@@ -101,6 +101,9 @@ def main():
     parser.add_argument("--distinct-aggregates", action="store_true",
                         help="every aggregator of a committee leaves out a different signature, "
                              "so that four aggregates per committee travel instead of one")
+    parser.add_argument("--announce-peers", type=int, default=0, metavar="N",
+                        help="WOOF builds: announce an aggregate to at most N peers per 50 ms round, "
+                             "in turn (0: every peer, as upstream)")
     parser.add_argument("--genesis-delay", type=int, default=120, help="simulated seconds before genesis")
     parser.add_argument("--stop-time-s", type=int, help="stop here instead of after --epochs (diagnostic runs)")
     parser.add_argument("--heartbeat-s", type=int, default=60,
@@ -145,6 +148,8 @@ def main():
         # The aggregator at position p proves all signatures but the p-th, so that no aggregate of a
         # committee covers another and all four are published and forwarded.
         bn_env["LIGHTHOUSE_SIM_DISTINCT_AGGREGATES"] = "1"
+    if args.announce_peers > 0:
+        bn_env["LIGHTHOUSE_SIM_ANNOUNCE_PEERS"] = str(args.announce_peers)
     telemetry_env = {
         "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
         "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": "http://127.0.0.1:4318/v1/logs",
