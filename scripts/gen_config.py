@@ -101,6 +101,11 @@ def main():
     parser.add_argument("--distinct-aggregates", action="store_true",
                         help="every aggregator of a committee leaves out a different signature, "
                              "so that four aggregates per committee travel instead of one")
+    parser.add_argument("--aggregates-per-committee", type=int, default=0, choices=range(0, 5), metavar="N",
+                        help="exactly N aggregates per committee (1 to 4): the first N aggregators each leave out "
+                             "a different signature, the others make none (0: the client's own behaviour)")
+    parser.add_argument("--pcap-class", action="append", default=[], metavar="CLASS",
+                        help="capture packets on every node of this class, not only on the first of some regions")
     parser.add_argument("--announce-peers", type=int, default=0, metavar="N",
                         help="WOOF builds: announce an aggregate to at most N peers per 50 ms round, "
                              "in turn (0: every peer, as upstream)")
@@ -148,6 +153,8 @@ def main():
         # The aggregator at position p proves all signatures but the p-th, so that no aggregate of a
         # committee covers another and all four are published and forwarded.
         bn_env["LIGHTHOUSE_SIM_DISTINCT_AGGREGATES"] = "1"
+    if args.aggregates_per_committee > 0:
+        bn_env["LIGHTHOUSE_SIM_AGGREGATES_PER_COMMITTEE"] = str(args.aggregates_per_committee)
     if args.announce_peers > 0:
         bn_env["LIGHTHOUSE_SIM_ANNOUNCE_PEERS"] = str(args.announce_peers)
     telemetry_env = {
@@ -204,7 +211,8 @@ def main():
             seen.add((class_name, region))
             pcap = first and region in PCAP_REGIONS
             profiled = first and region in PROFILE_REGIONS
-            batches = [(1, pcap, profiled), (in_region - 1, False, False)] if (pcap or profiled) else [(in_region, False, False)]
+            rest_pcap = class_name in args.pcap_class
+            batches = [(1, pcap or rest_pcap, profiled), (in_region - 1, rest_pcap, False)] if (pcap or profiled) else [(in_region, rest_pcap, False)]
             for batch, batch_pcap, batch_profiled in batches:
                 if batch <= 0:
                     continue
