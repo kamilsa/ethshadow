@@ -1,0 +1,255 @@
+{
+ "run": "pq10-wap-n1-a",
+ "slots": [
+  5,
+  57
+ ],
+ "seconds": 636,
+ "small_nodes": 25,
+ "captured": 25,
+ "up": {
+  "median_s": 246,
+  "worst_s": 354,
+  "best_s": 171,
+  "mean_s": 245.1,
+  "median_share": 0.3868,
+  "worst_share": 0.5566,
+  "nodes_ever": 25
+ },
+ "down": {
+  "median_s": 5,
+  "worst_s": 27,
+  "best_s": 2,
+  "mean_s": 7.0,
+  "median_share": 0.0079,
+  "worst_share": 0.0425,
+  "nodes_ever": 25
+ },
+ "nodes": {
+  "node158-small-profiled": {
+   "seconds": 636,
+   "up_congested_s": 226,
+   "down_congested_s": 4,
+   "up_mean_mbit": 7.59,
+   "down_mean_mbit": 11.8,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node159-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 246,
+   "down_congested_s": 5,
+   "up_mean_mbit": 7.92,
+   "down_mean_mbit": 12.45,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node160-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 280,
+   "down_congested_s": 7,
+   "up_mean_mbit": 8.63,
+   "down_mean_mbit": 13.24,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node161-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 259,
+   "down_congested_s": 7,
+   "up_mean_mbit": 8.18,
+   "down_mean_mbit": 13.08,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node162-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 261,
+   "down_congested_s": 5,
+   "up_mean_mbit": 8.15,
+   "down_mean_mbit": 12.87,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node163-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 226,
+   "down_congested_s": 2,
+   "up_mean_mbit": 7.53,
+   "down_mean_mbit": 11.83,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node164-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 243,
+   "down_congested_s": 8,
+   "up_mean_mbit": 8.28,
+   "down_mean_mbit": 12.82,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node165-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 319,
+   "down_congested_s": 10,
+   "up_mean_mbit": 9.42,
+   "down_mean_mbit": 14.74,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node166-small-profiled": {
+   "seconds": 636,
+   "up_congested_s": 208,
+   "down_congested_s": 4,
+   "up_mean_mbit": 7.32,
+   "down_mean_mbit": 12.09,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node167-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 205,
+   "down_congested_s": 4,
+   "up_mean_mbit": 7.31,
+   "down_mean_mbit": 11.93,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node168-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 294,
+   "down_congested_s": 7,
+   "up_mean_mbit": 8.94,
+   "down_mean_mbit": 13.88,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node169-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 173,
+   "down_congested_s": 2,
+   "up_mean_mbit": 6.03,
+   "down_mean_mbit": 10.46,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 49.52
+  },
+  "node170-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 276,
+   "down_congested_s": 10,
+   "up_mean_mbit": 8.68,
+   "down_mean_mbit": 13.52,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node171-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 274,
+   "down_congested_s": 4,
+   "up_mean_mbit": 8.7,
+   "down_mean_mbit": 13.26,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node172-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 182,
+   "down_congested_s": 3,
+   "up_mean_mbit": 6.3,
+   "down_mean_mbit": 10.63,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 48.32
+  },
+  "node173-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 292,
+   "down_congested_s": 3,
+   "up_mean_mbit": 8.96,
+   "down_mean_mbit": 13.52,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node174-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 286,
+   "down_congested_s": 8,
+   "up_mean_mbit": 8.98,
+   "down_mean_mbit": 13.47,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node175-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 171,
+   "down_congested_s": 5,
+   "up_mean_mbit": 5.97,
+   "down_mean_mbit": 10.82,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.0
+  },
+  "node176-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 212,
+   "down_congested_s": 4,
+   "up_mean_mbit": 6.83,
+   "down_mean_mbit": 11.48,
+   "up_max_mbit": 15.02,
+   "down_max_mbit": 50.0
+  },
+  "node177-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 186,
+   "down_congested_s": 2,
+   "up_mean_mbit": 6.11,
+   "down_mean_mbit": 11.11,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 49.99
+  },
+  "node178-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 241,
+   "down_congested_s": 8,
+   "up_mean_mbit": 7.29,
+   "down_mean_mbit": 12.56,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node179-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 253,
+   "down_congested_s": 8,
+   "up_mean_mbit": 8.27,
+   "down_mean_mbit": 12.84,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node180-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 171,
+   "down_congested_s": 5,
+   "up_mean_mbit": 5.74,
+   "down_mean_mbit": 10.24,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node181-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 354,
+   "down_congested_s": 27,
+   "up_mean_mbit": 9.84,
+   "down_mean_mbit": 16.09,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  },
+  "node182-small-pcap": {
+   "seconds": 636,
+   "up_congested_s": 290,
+   "down_congested_s": 22,
+   "up_mean_mbit": 8.63,
+   "down_mean_mbit": 14.24,
+   "up_max_mbit": 15.01,
+   "down_max_mbit": 50.01
+  }
+ }
+}
